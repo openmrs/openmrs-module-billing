@@ -53,6 +53,7 @@ public class BillLineItemResource extends BaseRestDataResource<BillLineItem> {
         if (rep instanceof DefaultRepresentation || rep instanceof FullRepresentation) {
             description.addProperty("item");
             description.addProperty("billableService", Representation.REF);
+            description.addProperty("billableServiceUuid");
             description.addProperty("quantity");
             description.addProperty("price");
             description.addProperty("priceName");
@@ -98,6 +99,25 @@ public class BillLineItemResource extends BaseRestDataResource<BillLineItem> {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    /**
+     * Exposes the linked billable service's uuid. {@code billableService} only returns the name, which is not
+     * unique (each provider and location has its own copy), so clients need this to identify the exact service.
+     */
+    @PropertyGetter(value = "billableServiceUuid")
+    public String getBillableServiceUuid(BillLineItem instance) {
+        BillableService service = instance.getBillableService();
+        return service != null ? service.getUuid() : null;
+    }
+
+    /**
+     * Read-only: intentionally ignored. Clients echo line items back on update, so this must be accepted, but the
+     * service is only ever changed through {@code billableService} (uuid) to avoid a stale value overriding it.
+     */
+    @PropertySetter(value = "billableServiceUuid")
+    public void setBillableServiceUuid(BillLineItem instance, Object value) {
+        // no-op
     }
 
 
