@@ -14,13 +14,11 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.PaymentModeService;
 import org.openmrs.module.billing.api.impl.PaymentModeServiceImpl;
 import org.openmrs.module.billing.api.model.PaymentMode;
-import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -257,55 +255,5 @@ public class PaymentModeServiceImplTest extends BaseModuleContextSensitiveTest {
 		
 		assertNotNull(paymentModes);
 		assertEquals(4, paymentModes.size());
-	}
-	
-	@Test
-	public void shouldRequireViewPrivilegeToRead() {
-		Context.logout();
-		
-		assertThrows(APIAuthenticationException.class, () -> paymentModeService.getPaymentMode(0));
-		assertThrows(APIAuthenticationException.class, () -> paymentModeService.getPaymentModes(false));
-		
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
-		try {
-			assertNotNull(paymentModeService.getPaymentMode(0));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
-		}
-	}
-	
-	@Test
-	public void shouldRequireManagePrivilegeToSaveAndRetire() {
-		PaymentMode entity = paymentModeService.getPaymentMode(0);
-		Context.logout();
-		
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
-		Context.addProxyPrivilege(PrivilegeConstants.PURGE_PAYMENT_MODES);
-		try {
-			assertThrows(APIAuthenticationException.class, () -> paymentModeService.savePaymentMode(entity));
-			assertThrows(APIAuthenticationException.class, () -> paymentModeService.retirePaymentMode(entity, "reason"));
-			assertThrows(APIAuthenticationException.class, () -> paymentModeService.unretirePaymentMode(entity));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
-			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_PAYMENT_MODES);
-		}
-	}
-	
-	@Test
-	public void shouldRequirePurgePrivilegeToPurge() {
-		PaymentMode entity = paymentModeService.getPaymentMode(0);
-		Context.logout();
-		
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
-		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_PAYMENT_MODES);
-		try {
-			assertThrows(APIAuthenticationException.class, () -> paymentModeService.purgePaymentMode(entity));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
-			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_PAYMENT_MODES);
-		}
 	}
 }

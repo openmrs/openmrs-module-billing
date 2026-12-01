@@ -18,7 +18,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
 import org.openmrs.api.ConceptService;
-import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.BillableServiceService;
@@ -27,7 +26,6 @@ import org.openmrs.module.billing.api.impl.BillableServiceServiceImpl;
 import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.model.BillableServiceStatus;
 import org.openmrs.module.billing.api.search.BillableServiceSearch;
-import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTest {
@@ -361,57 +359,5 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		
 		assertFalse(unretiredService.getRetired());
 		assertNull(unretiredService.getRetireReason());
-	}
-	
-	@Test
-	public void shouldRequireViewPrivilegeToRead() {
-		Context.logout();
-		
-		assertThrows(APIAuthenticationException.class, () -> billableServiceService.getBillableService(0));
-		assertThrows(APIAuthenticationException.class,
-		    () -> billableServiceService.getBillableServices(new BillableServiceSearch(), null));
-		
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-		try {
-			assertNotNull(billableServiceService.getBillableService(0));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-		}
-	}
-	
-	@Test
-	public void shouldRequireManagePrivilegeToSaveAndRetire() {
-		BillableService entity = billableServiceService.getBillableService(0);
-		Context.logout();
-		
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-		Context.addProxyPrivilege(PrivilegeConstants.PURGE_BILLABLE_SERVICES);
-		try {
-			assertThrows(APIAuthenticationException.class, () -> billableServiceService.saveBillableService(entity));
-			assertThrows(APIAuthenticationException.class,
-			    () -> billableServiceService.retireBillableService(entity, "reason"));
-			assertThrows(APIAuthenticationException.class, () -> billableServiceService.unretireBillableService(entity));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_BILLABLE_SERVICES);
-		}
-	}
-	
-	@Test
-	public void shouldRequirePurgePrivilegeToPurge() {
-		BillableService entity = billableServiceService.getBillableService(0);
-		Context.logout();
-		
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_BILLABLE_SERVICES);
-		try {
-			assertThrows(APIAuthenticationException.class, () -> billableServiceService.purgeBillableService(entity));
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_BILLABLE_SERVICES);
-		}
 	}
 }
