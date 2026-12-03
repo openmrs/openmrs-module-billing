@@ -1472,12 +1472,12 @@
 		<preConditions onFail="MARK_RAN">
 			<sqlCheck expectedResult="0">SELECT COUNT(*) FROM role_privilege WHERE privilege = 'View Payment Modes'</sqlCheck>
 		</preConditions>
-		<comment>Grant "View Payment Modes" to roles having "Manage Cashier Bills" so they can keep billing after upgrading.</comment>
+		<comment>Grant "View Payment Modes" to roles having "Manage Cashier Bills" or "View Cashier Bills" so they can keep billing and viewing bills after upgrading.</comment>
 		<sql>
 			INSERT INTO role_privilege (role, privilege)
-			SELECT role, 'View Payment Modes'
+			SELECT DISTINCT role, 'View Payment Modes'
 			FROM role_privilege
-			WHERE privilege = 'Manage Cashier Bills'
+			WHERE privilege IN ('Manage Cashier Bills', 'View Cashier Bills')
 		</sql>
 	</changeSet>
 
