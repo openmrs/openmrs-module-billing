@@ -59,6 +59,24 @@ public class PrivilegeConstants {
 	
 	public static final String PURGE_METADATA = "Purge Cashier Metadata";
 	
+	public static final String MANAGE_PAYMENT_MODES = "Manage Payment Modes";
+	
+	public static final String VIEW_PAYMENT_MODES = "View Payment Modes";
+	
+	public static final String PURGE_PAYMENT_MODES = "Purge Payment Modes";
+	
+	public static final String MANAGE_BILLABLE_SERVICES = "Manage Billable Services";
+	
+	public static final String VIEW_BILLABLE_SERVICES = "View Billable Services";
+	
+	public static final String PURGE_BILLABLE_SERVICES = "Purge Billable Services";
+	
+	public static final String MANAGE_ITEM_PRICES = "Manage Cashier Item Prices";
+	
+	public static final String VIEW_ITEM_PRICES = "View Cashier Item Prices";
+	
+	public static final String PURGE_ITEM_PRICES = "Purge Cashier Item Prices";
+	
 	public static final String MANAGE_TIMESHEETS = "Manage Cashier Timesheets";
 	
 	public static final String VIEW_TIMESHEETS = "View Cashier Timesheets";
@@ -84,10 +102,12 @@ public class PrivilegeConstants {
 	public static final String[] PRIVILEGE_NAMES = new String[] { MANAGE_BILLS, ADJUST_BILLS, VIEW_BILLS, PURGE_BILLS,
 	        REFUND_MONEY, REPRINT_RECEIPT, MANAGE_BILL_DISCOUNTS, APPROVE_BILL_DISCOUNTS, VIEW_BILL_DISCOUNTS,
 	        REQUEST_REFUNDS, APPROVE_REFUNDS, COMPLETE_REFUNDS, VIEW_REFUNDS, MANAGE_TIMESHEETS, VIEW_TIMESHEETS,
-	        PURGE_TIMESHEETS, MANAGE_METADATA, VIEW_METADATA, PURGE_METADATA, APP_VIEW_CASHIER_APP,
-	        TASK_CREATE_NEW_BILL_PAGE, TASK_ADJUST_CASHIER_BILL, TASK_CASHIER_TIMESHEETS_PAGE,
-	        TASK_MANAGE_CASHIER_MODULE_PAGE, TASK_MANAGE_CASHIER_METADATA, TASK_CASHIER_TIMESHEETS_PAGE,
-	        TASK_MANAGE_CASHIER_MODULE_PAGE, TASK_VIEW_CASHIER_REPORTS, APP_ACCESS_CASHIER_TASKS_PAGE };
+	        PURGE_TIMESHEETS, MANAGE_METADATA, VIEW_METADATA, PURGE_METADATA, MANAGE_PAYMENT_MODES, VIEW_PAYMENT_MODES,
+	        PURGE_PAYMENT_MODES, MANAGE_BILLABLE_SERVICES, VIEW_BILLABLE_SERVICES, PURGE_BILLABLE_SERVICES,
+	        MANAGE_ITEM_PRICES, VIEW_ITEM_PRICES, PURGE_ITEM_PRICES, APP_VIEW_CASHIER_APP, TASK_CREATE_NEW_BILL_PAGE,
+	        TASK_ADJUST_CASHIER_BILL, TASK_CASHIER_TIMESHEETS_PAGE, TASK_MANAGE_CASHIER_MODULE_PAGE,
+	        TASK_MANAGE_CASHIER_METADATA, TASK_CASHIER_TIMESHEETS_PAGE, TASK_MANAGE_CASHIER_MODULE_PAGE,
+	        TASK_VIEW_CASHIER_REPORTS, APP_ACCESS_CASHIER_TASKS_PAGE };
 	
 	/**
 	 * Gets all the privileges defined by the module.
