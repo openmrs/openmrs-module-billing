@@ -24,8 +24,6 @@ public class PrivilegeConstants {
 	
 	public static final String DELETE_BILLS = "Delete Cashier Bills";
 	
-	public static final String REFUND_MONEY = "Refund Money";
-	
 	public static final String REPRINT_RECEIPT = "Reprint Receipt";
 	
 	public static final String MANAGE_BILL_DISCOUNTS = "Manage Bill Discounts";
@@ -75,21 +73,5 @@ public class PrivilegeConstants {
 	public static final String VIEW_TIMESHEETS = "View Cashier Timesheets";
 	
 	public static final String PURGE_TIMESHEETS = "Purge Cashier Timesheets";
-	
-	public static final String APP_VIEW_CASHIER_APP = "App: View Cashier App";
-	
-	public static final String APP_ACCESS_CASHIER_TASKS_PAGE = "App: Access Cashier Tasks";
-	
-	public static final String TASK_CREATE_NEW_BILL_PAGE = "Task: Create new bill";
-	
-	public static final String TASK_ADJUST_CASHIER_BILL = "Task: Adjust Cashier Bills";
-	
-	public static final String TASK_CASHIER_TIMESHEETS_PAGE = "Task: Cashier Timesheets";
-	
-	public static final String TASK_MANAGE_CASHIER_MODULE_PAGE = "Task: Manage Cashier Module";
-	
-	public static final String TASK_MANAGE_CASHIER_METADATA = "Task: Manage Cashier Metadata";
-	
-	public static final String TASK_VIEW_CASHIER_REPORTS = "Task: View Cashier Reports";
 	
 }
