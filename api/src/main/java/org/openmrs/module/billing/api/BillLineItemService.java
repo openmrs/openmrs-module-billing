@@ -10,8 +10,10 @@
 package org.openmrs.module.billing.api;
 
 import org.openmrs.Order;
+import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
 import org.openmrs.module.billing.api.model.BillLineItem;
+import org.openmrs.module.billing.api.util.PrivilegeConstants;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -24,6 +26,7 @@ public interface BillLineItemService extends OpenmrsService {
 	 * @param billId the ID of the bill
 	 * @return a list of line item IDs, or an empty list if the bill has no line items
 	 */
+	@Authorized({ PrivilegeConstants.VIEW_BILLS, PrivilegeConstants.MANAGE_BILLS })
 	List<Integer> getPersistedLineItemIds(Integer billId);
 	
 	/**
@@ -33,6 +36,7 @@ public interface BillLineItemService extends OpenmrsService {
 	 * @return the bill line item with the specified UUID, or null if not found
 	 */
 	@Nullable
+	@Authorized({ PrivilegeConstants.VIEW_BILLS })
 	BillLineItem getBillLineItemByUuid(String uuid);
 	
 	/**
@@ -42,6 +46,7 @@ public interface BillLineItemService extends OpenmrsService {
 	 * @return the bill line item for that order, or null if none exists
 	 */
 	@Nullable
+	@Authorized({ PrivilegeConstants.VIEW_BILLS })
 	BillLineItem getBillLineItemByOrder(Order order);
 	
 	/**
@@ -51,6 +56,7 @@ public interface BillLineItemService extends OpenmrsService {
 	 * @param lineItem the line item to void
 	 * @param reason the void reason
 	 */
+	@Authorized({ PrivilegeConstants.MANAGE_BILLS })
 	void voidBillLineItem(BillLineItem lineItem, String reason);
 	
 }

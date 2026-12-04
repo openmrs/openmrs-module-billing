@@ -244,6 +244,11 @@
 		<description>Able to purge bills</description>
 	</privilege>
 
+	<privilege>
+		<name>Delete Cashier Bills</name>
+		<description>Able to void and unvoid bills</description>
+	</privilege>
+
 	<!--  Discounts  -->
 	<privilege>
 		<name>Manage Bill Discounts</name>
@@ -279,6 +284,17 @@
 	<privilege>
 		<name>View Bill Refunds</name>
 		<description>Able to view bill refunds</description>
+	</privilege>
+
+	<!--  Exemptions  -->
+	<privilege>
+		<name>View Bill Exemptions</name>
+		<description>Able to view bill exemptions and their rules</description>
+	</privilege>
+
+	<privilege>
+		<name>Manage Bill Exemptions</name>
+		<description>Able to add/edit/retire bill exemptions and their rules</description>
 	</privilege>
 
 	<!--  Metadata  -->
