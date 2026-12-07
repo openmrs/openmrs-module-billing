@@ -23,7 +23,10 @@ public enum BillStatus {
 	PAID(1),
 	CANCELLED(2),
 	ADJUSTED(3),
-	EXEMPTED(5);
+	EXEMPTED(5),
+	REFUND_REQUESTED(6),
+	REFUNDED(7),
+	PARTIALLY_REFUNDED(8);
 	
 	private final int value;
 	

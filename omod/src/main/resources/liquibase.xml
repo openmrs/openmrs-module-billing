@@ -1019,4 +1019,27 @@
             </column>
         </addColumn>
     </changeSet>
+    <!-- Same id/author as upstream openmrs-module-billing so a future upstream merge does not re-run it -->
+    <changeSet id="openmrs.billing-007-20260508-widen-cashier-bill-status" author="Wikum Weerakutti">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="cashier_bill" columnName="status"/>
+        </preConditions>
+        <comment>Widen cashier_bill.status to fit refund-derived enum values (PARTIALLY_REFUNDED is 18 chars)</comment>
+        <modifyColumn tableName="cashier_bill">
+            <column name="status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+        </modifyColumn>
+    </changeSet>
+    <changeSet id="indiemr.billing-001-20261207-widen-line-item-payment-status" author="indiemr">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="cashier_bill_line_item" columnName="payment_status"/>
+        </preConditions>
+        <comment>Widen cashier_bill_line_item.payment_status to fit refund BillStatus values (PARTIALLY_REFUNDED is 18 chars)</comment>
+        <modifyColumn tableName="cashier_bill_line_item">
+            <column name="payment_status" type="varchar(20)">
+                <constraints nullable="false"/>
+            </column>
+        </modifyColumn>
+    </changeSet>
 </databaseChangeLog>

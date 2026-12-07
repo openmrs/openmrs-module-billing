@@ -101,8 +101,11 @@ public class InvoiceTranslatorImpl implements InvoiceTranslator {
                 return Invoice.InvoiceStatus.ISSUED;
             case PAID:
             case EXEMPTED:
+            case REFUND_REQUESTED:
+            case PARTIALLY_REFUNDED:
                 return Invoice.InvoiceStatus.BALANCED;
             case CANCELLED:
+            case REFUNDED:
                 return Invoice.InvoiceStatus.CANCELLED;
             default:
                 return Invoice.InvoiceStatus.DRAFT;

@@ -295,6 +295,11 @@ public class Bill extends BaseOpenmrsData {
 	}
 	
 	public void synchronizeBillStatus() {
+		BillStatus current = getStatus();
+		if (current == BillStatus.REFUND_REQUESTED || current == BillStatus.REFUNDED
+		        || current == BillStatus.PARTIALLY_REFUNDED) {
+			return;
+		}
 		if (this.getPayments().size() > 0 && getTotalPayments().compareTo(BigDecimal.ZERO) > 0) {
 			boolean billFullySettled = getTotalPayments().compareTo(getTotal()) >= 0;
 			if (billFullySettled) {

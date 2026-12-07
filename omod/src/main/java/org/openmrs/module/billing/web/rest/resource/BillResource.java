@@ -129,6 +129,9 @@ public class BillResource extends BaseRestDataResource<Bill> {
             instance.setStatus(status);
         } else if (instance.getStatus() == BillStatus.PENDING && status == BillStatus.POSTED) {
             instance.setStatus(status);
+        } else if (status == BillStatus.REFUND_REQUESTED || status == BillStatus.REFUNDED
+                || status == BillStatus.PARTIALLY_REFUNDED) {
+            instance.setStatus(status);
         }
         if (status == BillStatus.POSTED) {
             RoundingUtil.handleRoundingLineItem(instance);
