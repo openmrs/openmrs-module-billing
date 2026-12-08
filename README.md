@@ -355,8 +355,9 @@ public class InsuranceDrugOrderBillingStrategy extends DrugOrderBillingStrategy 
 
 ### Assign privileges
 
-The module defines granular privileges for bill management (view, manage, adjust, purge, refund, reprint), discount
-management (view, manage, approve), refund management (view, request, approve, complete), payment mode management
+The module defines granular privileges for bill management (view, manage, adjust, delete, purge, refund, reprint),
+discount management (view, manage, approve), refund management (view, request, approve, complete), exemption management
+(view, manage), payment mode management
 (view, manage, purge), billable service management (view, manage, purge), item price management (view, manage, purge),
 metadata management (view, manage, purge), timesheet management (view, manage, purge), and app access for OpenMRS 2.x
 (cashier app, tasks, reports). See `omod/src/main/resources/config.xml` for the complete list.

@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.billing.api;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -27,6 +28,7 @@ import org.openmrs.Encounter;
 import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.TestOrder;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.OrderService;
@@ -37,6 +39,7 @@ import org.openmrs.module.billing.api.model.BillLineItem;
 import org.openmrs.module.billing.api.model.BillLineItemStatus;
 import org.openmrs.module.billing.api.model.BillStatus;
 import org.openmrs.module.billing.api.model.CashPoint;
+import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 public class BillLineItemServiceTest extends BaseModuleContextSensitiveTest {
@@ -132,6 +135,65 @@ public class BillLineItemServiceTest extends BaseModuleContextSensitiveTest {
 		
 		BillLineItem found = lineItemService.getBillLineItemByOrder(order);
 		assertNull(found);
+	}
+	
+	@Test
+	public void shouldRequireViewPrivilegeToRead() {
+		Encounter encounter = encounterService.getEncounter(3);
+		Order order = saveNewTestOrder(encounter.getPatient(), conceptService.getConcept(5497), encounter);
+		Bill bill = createBillWithLineItemForOrder(order);
+		String uuid = bill.getLineItems().get(0).getUuid();
+		Context.logout();
+		
+		assertThrows(APIAuthenticationException.class, () -> lineItemService.getBillLineItemByUuid(uuid));
+		assertThrows(APIAuthenticationException.class, () -> lineItemService.getBillLineItemByOrder(order));
+		assertThrows(APIAuthenticationException.class, () -> lineItemService.getPersistedLineItemIds(bill.getId()));
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLS);
+		try {
+			assertNotNull(lineItemService.getBillLineItemByUuid(uuid));
+			assertNotNull(lineItemService.getBillLineItemByOrder(order));
+			assertFalse(lineItemService.getPersistedLineItemIds(bill.getId()).isEmpty());
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLS);
+		}
+	}
+	
+	@Test
+	public void getPersistedLineItemIds_shouldAcceptManagePrivilege() {
+		Bill bill = createBillWithLineItem();
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_BILLS);
+		try {
+			assertFalse(lineItemService.getPersistedLineItemIds(bill.getId()).isEmpty());
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_BILLS);
+		}
+	}
+	
+	@Test
+	public void shouldRequireManagePrivilegeToVoid() {
+		BillLineItem lineItem = createBillWithLineItem().getLineItems().get(0);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLS);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> lineItemService.voidBillLineItem(lineItem, "reason"));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLS);
+		}
+		
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_BILLS);
+		try {
+			assertDoesNotThrow(() -> lineItemService.voidBillLineItem(lineItem, "reason"));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_BILLS);
+		}
 	}
 	
 	private Bill createBillWithLineItem() {
