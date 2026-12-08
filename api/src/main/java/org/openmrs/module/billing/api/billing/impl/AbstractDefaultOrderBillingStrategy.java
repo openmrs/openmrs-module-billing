@@ -24,18 +24,18 @@ import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.PatientProgram;
 import org.openmrs.Provider;
+import org.openmrs.Visit;
 import org.openmrs.api.ProgramWorkflowService;
 import org.openmrs.module.billing.api.BillExemptionService;
 import org.openmrs.module.billing.api.BillLineItemService;
 import org.openmrs.module.billing.api.BillService;
+import org.openmrs.module.billing.api.ChargeResolutionService;
 import org.openmrs.module.billing.api.CashPointService;
 import org.openmrs.module.billing.api.billing.BillingResult;
 import org.openmrs.module.billing.api.evaluator.ExemptionRuleEngine;
-import org.openmrs.module.billing.api.model.Bill;
 import org.openmrs.module.billing.api.model.BillExemption;
 import org.openmrs.module.billing.api.model.BillLineItem;
 import org.openmrs.module.billing.api.model.BillLineItemStatus;
-import org.openmrs.module.billing.api.model.BillStatus;
 import org.openmrs.module.billing.api.model.CashPoint;
 import org.openmrs.module.billing.api.model.ExemptionType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +56,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public abstract class AbstractDefaultOrderBillingStrategy extends AbstractOrderBillingStrategy {
 	
 	protected BillService billService;
+	
+	protected ChargeResolutionService chargeResolutionService;
 	
 	protected BillLineItemService billLineItemService;
 	
@@ -151,18 +153,11 @@ public abstract class AbstractDefaultOrderBillingStrategy extends AbstractOrderB
 			return BillingResult.skipped("Cannot resolve cash point");
 		}
 		
-		Bill bill = new Bill();
-		bill.setPatient(patient);
-		bill.setStatus(BillStatus.PENDING);
-		bill.setCashier(cashier);
-		bill.setCashPoint(cashPoint);
-		if (order.getEncounter() != null) {
-			bill.setVisit(order.getEncounter().getVisit());
-		}
-		bill.addLineItem(lineItem);
+		Visit chargeVisit = order.getEncounter() != null ? order.getEncounter().getVisit() : null;
 		
-		Bill savedBill = billService.saveBill(bill);
-		return BillingResult.created(savedBill);
+		// Consolidated charge resolution: appends to the visit's open PENDING bill when eligible
+		// (episode "visit" mode + active visit), otherwise creates a new bill. Atomic per patient.
+		return chargeResolutionService.appendChargeToEpisodeBill(patient, chargeVisit, lineItem, cashier, cashPoint);
 	}
 	
 	// resolveCashier() and resolveCashPoint() are inherited from the interface

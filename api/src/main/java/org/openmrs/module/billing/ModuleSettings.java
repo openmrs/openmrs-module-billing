@@ -16,9 +16,12 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.api.base.f.Action1;
 import org.openmrs.module.billing.api.model.CashierSettings;
 
+import lombok.extern.slf4j.Slf4j;
+
 /**
  * Helper class to load and save the inventory module global settings.
  */
+@Slf4j
 public class ModuleSettings {
 	
 	public static final String RECEIPT_REPORT_ID_PROPERTY = "billing.defaultReceiptReportId";
@@ -65,6 +68,18 @@ public class ModuleSettings {
 	
 	public static final String PATIENT_PAYMENT_STATUS_RESOLVER = "billing.patientPaymentStatusResolver";
 	
+	/**
+	 * Controls how automatic order billing groups charges into bills. "visit" (default): new orders
+	 * append line items to the patient's open PENDING bill for the same active visit, creating one only
+	 * when none exists (consolidated episode billing). "order": every order creates its own bill
+	 * (legacy behavior).
+	 */
+	public static final String EPISODE_BILLING_MODE = "billing.episodeBillingMode";
+	
+	public static final String EPISODE_BILLING_MODE_VISIT = "visit";
+	
+	public static final String EPISODE_BILLING_MODE_ORDER = "order";
+	
 	private static final AdministrationService administrationService;
 	
 	static {
@@ -76,6 +91,32 @@ public class ModuleSettings {
 	
 	public static Integer getReceiptReportId() {
 		return getIntProperty(RECEIPT_REPORT_ID_PROPERTY);
+	}
+	
+	/**
+	 * Gets the effective episode billing mode. Blank and unrecognized values fall back to "visit" (the
+	 * consolidated default) — unrecognized values log a warning so misconfiguration never silently
+	 * diverges from the documented behavior.
+	 *
+	 * @return {@link #EPISODE_BILLING_MODE_VISIT} or {@link #EPISODE_BILLING_MODE_ORDER}, never null or
+	 *         blank.
+	 */
+	public static String getEpisodeBillingMode() {
+		String mode = administrationService.getGlobalProperty(EPISODE_BILLING_MODE);
+		if (StringUtils.isBlank(mode)) {
+			return EPISODE_BILLING_MODE_VISIT;
+		}
+		
+		mode = mode.trim().toLowerCase();
+		if (EPISODE_BILLING_MODE_ORDER.equals(mode)) {
+			return EPISODE_BILLING_MODE_ORDER;
+		}
+		
+		if (!EPISODE_BILLING_MODE_VISIT.equals(mode)) {
+			log.warn("Unrecognized value '{}' for global property {}; falling back to '{}'", mode, EPISODE_BILLING_MODE,
+			    EPISODE_BILLING_MODE_VISIT);
+		}
+		return EPISODE_BILLING_MODE_VISIT;
 	}
 	
 	public static CashierSettings loadSettings() {

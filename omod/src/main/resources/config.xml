@@ -193,6 +193,18 @@
 		</description>
 	</globalProperty>
 
+	<globalProperty>
+		<property>${project.parent.artifactId}.episodeBillingMode</property>
+		<description>
+			Controls how automatic order billing groups charges into bills. "visit"
+			(default): new orders append billing items to the patient's open PENDING bill
+			for the same active visit, creating a bill only when none exists — one
+			consolidated invoice per visit. "order": every order creates its own bill
+			(legacy behavior). Blank or unrecognized values fall back to "visit".
+		</description>
+		<defaultValue>visit</defaultValue>
+	</globalProperty>
+
 
 	<!-- Extensions -->
 	<!--	<extension>-->
