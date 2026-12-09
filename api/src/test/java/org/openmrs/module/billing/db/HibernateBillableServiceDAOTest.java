@@ -233,6 +233,30 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 	}
 	
 	@Test
+	public void getBillableServices_shouldFilterByShortNamePartialMatch() {
+		BillableServiceSearch search = new BillableServiceSearch();
+		search.setShortName("consult");
+		
+		List<BillableService> services = billableServiceDAO.getBillableServices(search, null);
+		assertNotNull(services);
+		assertEquals(2, services.size());
+		
+		for (BillableService service : services) {
+			assertTrue(service.getShortName().toLowerCase().contains("consult"));
+		}
+	}
+	
+	@Test
+	public void getBillableServices_shouldExcludeRetiredWhenFilteringByShortName() {
+		BillableServiceSearch search = new BillableServiceSearch();
+		search.setShortName("retired");
+		
+		List<BillableService> services = billableServiceDAO.getBillableServices(search, null);
+		assertNotNull(services);
+		assertTrue(services.isEmpty());
+	}
+	
+	@Test
 	public void getBillableServices_shouldReturnEmptyListWhenSearchReturnsNoResults() {
 		BillableServiceSearch search = new BillableServiceSearch();
 		search.setName("NonexistentService");

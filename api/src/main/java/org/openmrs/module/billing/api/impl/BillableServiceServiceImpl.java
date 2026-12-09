@@ -17,6 +17,7 @@ import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.db.BillableServiceDAO;
 import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.search.BillableServiceSearch;
+import org.openmrs.validator.ValidateUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -100,6 +101,10 @@ public class BillableServiceServiceImpl extends BaseOpenmrsService implements Bi
 	@Override
 	@Transactional
 	public BillableService unretireBillableService(BillableService billableService) {
+		if (billableService == null) {
+			throw new NullPointerException("The billableService must be defined.");
+		}
+		ValidateUtil.validate(billableService);
 		return billableServiceDAO.saveBillableService(billableService);
 	}
 }

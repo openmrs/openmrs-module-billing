@@ -19,10 +19,12 @@ import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.BillableServiceService;
 import org.openmrs.module.billing.api.base.PagingInfo;
+import org.openmrs.module.billing.api.db.BillableServiceDAO;
 import org.openmrs.module.billing.api.impl.BillableServiceServiceImpl;
 import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.model.BillableServiceStatus;
@@ -435,5 +437,161 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		finally {
 			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_BILLABLE_SERVICES);
 		}
+	}
+	
+	@Test
+	public void saveBillableService_shouldThrowValidationExceptionIfExactNameExists() {
+		BillableService newService = createSampleService("General Consultation", "Unique Short");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(newService));
+		assertTrue(ex.getErrors().hasFieldErrors("name"));
+		assertEquals("billing.error.billableService.nameDuplicate", ex.getErrors().getFieldError("name").getCode());
+		assertTrue(ex.getMessage().contains("A billable service with this name already exists."));
+	}
+	
+	@Test
+	public void saveBillableService_shouldThrowValidationExceptionIfNameExistsCaseInsensitiveAndWithWhitespace() {
+		BillableService newService = createSampleService("  general CONSULTATION  ", "Unique Short");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(newService));
+		assertTrue(ex.getErrors().hasFieldErrors("name"));
+	}
+	
+	@Test
+	public void saveBillableService_shouldThrowValidationExceptionIfBlankName() {
+		BillableService newService = createSampleService("   ", "Unique Short");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(newService));
+		assertTrue(ex.getErrors().hasFieldErrors("name"));
+	}
+	
+	@Test
+	public void saveBillableService_shouldThrowValidationExceptionIfShortNameExists() {
+		BillableService newService = createSampleService("Unique Service Name", "Gen Consult");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(newService));
+		assertTrue(ex.getErrors().hasFieldErrors("shortName"));
+		assertEquals("billing.error.billableService.shortNameDuplicate",
+		    ex.getErrors().getFieldError("shortName").getCode());
+		assertTrue(ex.getMessage().contains("A billable service with this short name already exists."));
+	}
+	
+	@Test
+	public void saveBillableService_shouldThrowValidationExceptionIfShortNameExistsCaseInsensitiveAndWithWhitespace() {
+		BillableService newService = createSampleService("Unique Service Name", "  gen consult  ");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(newService));
+		assertTrue(ex.getErrors().hasFieldErrors("shortName"));
+	}
+	
+	@Test
+	public void saveBillableService_shouldAllowMultipleServicesWithNullOrBlankShortName() {
+		BillableService first = createSampleService("First No Short", null);
+		BillableService second = createSampleService("Second No Short", "");
+		BillableService third = createSampleService("Third No Short", "   ");
+		
+		assertNotNull(billableServiceService.saveBillableService(first).getId());
+		assertNotNull(billableServiceService.saveBillableService(second).getId());
+		assertNotNull(billableServiceService.saveBillableService(third).getId());
+	}
+	
+	@Test
+	public void saveBillableService_shouldAllowDuplicateNameAndShortNameWhenExistingServiceIsRetired() {
+		// Service 3 in BillableServiceTest.xml is retired ("Retired Service" / "Retired")
+		BillableService newService = createSampleService("Retired Service", "Retired");
+		
+		BillableService saved = billableServiceService.saveBillableService(newService);
+		assertNotNull(saved.getId());
+		assertEquals("Retired Service", saved.getName());
+	}
+	
+	@Test
+	public void saveBillableService_shouldAllowUpdatingExistingServiceWithoutChangingNameOrShortName() {
+		BillableService existingService = billableServiceService.getBillableService(0);
+		assertNotNull(existingService);
+		existingService.setServiceStatus(BillableServiceStatus.DISABLED);
+		
+		BillableService updated = billableServiceService.saveBillableService(existingService);
+		assertEquals(BillableServiceStatus.DISABLED, updated.getServiceStatus());
+	}
+	
+	@Test
+	public void saveBillableService_shouldRejectUpdatingServiceToDuplicateAnotherServiceName() {
+		BillableService existingService = billableServiceService.getBillableService(1);
+		assertNotNull(existingService);
+		existingService.setName("general consultation");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(existingService));
+		assertTrue(ex.getErrors().hasFieldErrors("name"));
+	}
+	
+	@Test
+	public void saveBillableService_shouldRejectUpdatingServiceToDuplicateAnotherServiceShortName() {
+		BillableService existingService = billableServiceService.getBillableService(1);
+		assertNotNull(existingService);
+		existingService.setShortName("gen consult");
+		
+		ValidationException ex = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(existingService));
+		assertTrue(ex.getErrors().hasFieldErrors("shortName"));
+	}
+	
+	@Test
+	public void saveBillableService_shouldAllowRetiringLegacyDuplicateService() {
+		// Simulate legacy DB duplicate inserted directly via DAO bypassing validator
+		BillableServiceDAO dao = Context.getRegisteredComponent("billableServiceDAO", BillableServiceDAO.class);
+		BillableService legacyDuplicate = createSampleService("General Consultation", "Gen Consult");
+		legacyDuplicate.setUuid(UUID.randomUUID().toString());
+		dao.saveBillableService(legacyDuplicate);
+		Context.flushSession();
+		
+		legacyDuplicate.setRetired(true);
+		legacyDuplicate.setRetireReason("Cleaning up duplicate");
+		BillableService retired = billableServiceService.saveBillableService(legacyDuplicate);
+		assertTrue(retired.getRetired());
+	}
+	
+	@Test
+	public void saveBillableService_shouldAllowDistinctServicesSharingSameServiceType() {
+		// Service 0 and 1 already share serviceType concept 1000
+		BillableService anotherConsultation = createSampleService("OPD Consultation", "OPD");
+		
+		BillableService saved = billableServiceService.saveBillableService(anotherConsultation);
+		assertNotNull(saved.getId());
+		assertEquals(1000, saved.getServiceType().getConceptId());
+	}
+	
+	@Test
+	public void unretireBillableService_shouldThrowValidationExceptionIfActiveDuplicateExists() {
+		BillableService retiredService = billableServiceService.getBillableService(3);
+		assertTrue(retiredService.getRetired());
+		
+		// Create an active service taking the retired service's name and shortName
+		BillableService activeReplacement = createSampleService(retiredService.getName(), retiredService.getShortName());
+		billableServiceService.saveBillableService(activeReplacement);
+		
+		assertThrows(ValidationException.class, () -> billableServiceService.unretireBillableService(retiredService));
+	}
+	
+	private BillableService createSampleService(String name, String shortName) {
+		Concept concept = conceptService.getConcept(1002);
+		Concept serviceType = conceptService.getConcept(1000);
+		Concept serviceCategory = conceptService.getConcept(1001);
+		
+		BillableService service = new BillableService();
+		service.setName(name);
+		service.setShortName(shortName);
+		service.setConcept(concept);
+		service.setServiceType(serviceType);
+		service.setServiceCategory(serviceCategory);
+		service.setServiceStatus(BillableServiceStatus.ENABLED);
+		service.setUuid(UUID.randomUUID().toString());
+		return service;
 	}
 }
