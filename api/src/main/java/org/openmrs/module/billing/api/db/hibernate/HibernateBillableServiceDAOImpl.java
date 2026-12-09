@@ -19,6 +19,7 @@ import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.search.BillableServiceSearch;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
@@ -26,6 +27,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.openmrs.module.billing.api.db.hibernate.PagingUtil.applyPaging;
 
@@ -113,6 +115,44 @@ public class HibernateBillableServiceDAOImpl implements BillableServiceDAO {
 		}
 		
 		return predicates;
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
+	public boolean existsActiveBillableServiceByName(@Nonnull String name, @Nullable Integer excludeId) {
+		return existsActiveByNormalizedField("name", name, excludeId);
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
+	public boolean existsActiveBillableServiceByShortName(@Nonnull String shortName, @Nullable Integer excludeId) {
+		return existsActiveByNormalizedField("shortName", shortName, excludeId);
+	}
+	
+	private boolean existsActiveByNormalizedField(String fieldName, String value, Integer excludeId) {
+		if (StringUtils.isBlank(value)) {
+			return false;
+		}
+		Session session = sessionFactory.getCurrentSession();
+		CriteriaBuilder cb = session.getCriteriaBuilder();
+		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+		Root<BillableService> root = cq.from(BillableService.class);
+		
+		List<Predicate> predicates = new ArrayList<>();
+		// Compare trimmed, lowercased values with SQL '=' so LIKE escapes/wildcards (\, %, _)
+		// are treated literally across H2 and MySQL.
+		predicates.add(cb.equal(cb.lower(cb.trim(root.get(fieldName))), value.trim().toLowerCase(Locale.ROOT)));
+		predicates.add(cb.equal(root.get("retired"), false));
+		if (excludeId != null) {
+			predicates.add(cb.notEqual(root.get("id"), excludeId));
+		}
+		
+		cq.select(cb.count(root)).where(predicates.toArray(new Predicate[0]));
+		return session.createQuery(cq).getSingleResult() > 0;
 	}
 	
 	/**

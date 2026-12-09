@@ -199,6 +199,46 @@ public class BillableServiceValidatorTest extends BaseModuleContextSensitiveTest
 		assertFalse(errors.hasErrors());
 	}
 	
+	@Test
+	public void validate_shouldRejectDuplicateNameAndShortNameContainingBackslashes() {
+		BillableService existing = buildService("Lab\\Panel", "A\\B", 1000);
+		billableServiceService.saveBillableService(existing);
+		Context.flushSession();
+		
+		BillableService duplicate = buildService("  lab\\panel  ", "  a\\b  ", 1000);
+		Errors duplicateErrors = new BeanPropertyBindingResult(duplicate, "billableService");
+		validator.validate(duplicate, duplicateErrors);
+		
+		assertTrue(duplicateErrors.hasFieldErrors("name"));
+		assertTrue(duplicateErrors.hasFieldErrors("shortName"));
+		assertEquals("billing.error.billableService.nameDuplicate", duplicateErrors.getFieldError("name").getCode());
+		assertEquals("billing.error.billableService.shortNameDuplicate",
+		    duplicateErrors.getFieldError("shortName").getCode());
+		
+		Errors selfErrors = new BeanPropertyBindingResult(existing, "billableService");
+		validator.validate(existing, selfErrors);
+		assertFalse(selfErrors.hasErrors());
+	}
+	
+	@Test
+	public void validate_shouldTreatSqlLikeWildcardsLiterallyDuringDuplicateChecks() {
+		BillableService existing = buildService("100% Panel", "LAB_1", 1000);
+		billableServiceService.saveBillableService(existing);
+		Context.flushSession();
+		
+		BillableService nonMatchingSimilar = buildService("100X Panel", "LABX1", 1000);
+		Errors similarErrors = new BeanPropertyBindingResult(nonMatchingSimilar, "billableService");
+		validator.validate(nonMatchingSimilar, similarErrors);
+		assertFalse(similarErrors.hasErrors());
+		
+		BillableService exactWildcardDuplicate = buildService("  100% panel  ", "  lab_1  ", 1000);
+		Errors duplicateErrors = new BeanPropertyBindingResult(exactWildcardDuplicate, "billableService");
+		validator.validate(exactWildcardDuplicate, duplicateErrors);
+		
+		assertTrue(duplicateErrors.hasFieldErrors("name"));
+		assertTrue(duplicateErrors.hasFieldErrors("shortName"));
+	}
+	
 	private BillableService buildService(String name, String shortName, int serviceTypeConceptId) {
 		Concept concept = conceptService.getConcept(1002);
 		Concept serviceType = conceptService.getConcept(serviceTypeConceptId);

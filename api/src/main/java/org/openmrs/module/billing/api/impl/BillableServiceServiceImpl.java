@@ -69,6 +69,30 @@ public class BillableServiceServiceImpl extends BaseOpenmrsService implements Bi
 	 * {@inheritDoc}
 	 */
 	@Override
+	@Transactional(readOnly = true)
+	public boolean existsActiveBillableServiceByName(String name, Integer excludeId) {
+		if (StringUtils.isBlank(name)) {
+			return false;
+		}
+		return billableServiceDAO.existsActiveBillableServiceByName(name, excludeId);
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
+	@Transactional(readOnly = true)
+	public boolean existsActiveBillableServiceByShortName(String shortName, Integer excludeId) {
+		if (StringUtils.isBlank(shortName)) {
+			return false;
+		}
+		return billableServiceDAO.existsActiveBillableServiceByShortName(shortName, excludeId);
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
 	@Transactional
 	public BillableService saveBillableService(BillableService billableService) {
 		if (billableService == null) {

@@ -374,12 +374,18 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		assertThrows(APIAuthenticationException.class, () -> billableServiceService.getBillableServiceByUuid(uuid));
 		assertThrows(APIAuthenticationException.class,
 		    () -> billableServiceService.getBillableServices(new BillableServiceSearch(), null));
+		assertThrows(APIAuthenticationException.class,
+		    () -> billableServiceService.existsActiveBillableServiceByName("General Consultation", null));
+		assertThrows(APIAuthenticationException.class,
+		    () -> billableServiceService.existsActiveBillableServiceByShortName("Gen Consult", null));
 		
 		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
 		try {
 			assertNotNull(billableServiceService.getBillableService(0));
 			assertNotNull(billableServiceService.getBillableServiceByUuid(uuid));
 			assertFalse(billableServiceService.getBillableServices(new BillableServiceSearch(), null).isEmpty());
+			assertTrue(billableServiceService.existsActiveBillableServiceByName("General Consultation", null));
+			assertTrue(billableServiceService.existsActiveBillableServiceByShortName("Gen Consult", null));
 		}
 		finally {
 			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
@@ -577,6 +583,23 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		billableServiceService.saveBillableService(activeReplacement);
 		
 		assertThrows(ValidationException.class, () -> billableServiceService.unretireBillableService(retiredService));
+	}
+	
+	@Test
+	public void saveBillableService_shouldRejectDuplicateNameAndShortNameWithBackslashes() {
+		BillableService original = createSampleService("Lab\\Panel", "A\\B");
+		billableServiceService.saveBillableService(original);
+		Context.flushSession();
+		
+		BillableService duplicateName = createSampleService("  lab\\panel  ", "UniqueShort");
+		ValidationException nameEx = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(duplicateName));
+		assertTrue(nameEx.getErrors().hasFieldErrors("name"));
+		
+		BillableService duplicateShortName = createSampleService("Unique Backslash Service", "  a\\b  ");
+		ValidationException shortNameEx = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(duplicateShortName));
+		assertTrue(shortNameEx.getErrors().hasFieldErrors("shortName"));
 	}
 	
 	private BillableService createSampleService(String name, String shortName) {

@@ -9,10 +9,7 @@
  */
 package org.openmrs.module.billing.validator;
 
-import java.util.Collections;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Function;
+import java.util.function.BiPredicate;
 
 import javax.annotation.Nonnull;
 
@@ -21,8 +18,6 @@ import org.openmrs.annotation.Handler;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.api.BillableServiceService;
 import org.openmrs.module.billing.api.model.BillableService;
-import org.openmrs.module.billing.api.search.BillableServiceSearch;
-import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.springframework.validation.Errors;
 import org.springframework.validation.ValidationUtils;
 import org.springframework.validation.Validator;
@@ -63,21 +58,23 @@ public class BillableServiceValidator implements Validator {
 			return;
 		}
 		
-		if (!errors.hasFieldErrors("name")) {
-			String normalizedName = billableService.getName().trim();
-			BillableServiceSearch nameSearch = new BillableServiceSearch();
-			nameSearch.setName(normalizedName);
-			nameSearch.setIncludeRetired(false);
-			rejectIfDuplicate(billableService, nameSearch, BillableService::getName, normalizedName, "name",
+		boolean checkName = !errors.hasFieldErrors("name");
+		boolean checkShortName = !errors.hasFieldErrors("shortName")
+		        && StringUtils.isNotBlank(billableService.getShortName());
+		if (!checkName && !checkShortName) {
+			return;
+		}
+		
+		BillableServiceService service = Context.getService(BillableServiceService.class);
+		Integer selfId = billableService.getId();
+		
+		if (checkName) {
+			rejectIfDuplicate(billableService.getName(), selfId, service::existsActiveBillableServiceByName, "name",
 			    "billing.error.billableService.nameDuplicate", "A billable service with this name already exists.", errors);
 		}
 		
-		if (!errors.hasFieldErrors("shortName") && StringUtils.isNotBlank(billableService.getShortName())) {
-			String normalizedShortName = billableService.getShortName().trim();
-			BillableServiceSearch shortNameSearch = new BillableServiceSearch();
-			shortNameSearch.setShortName(normalizedShortName);
-			shortNameSearch.setIncludeRetired(false);
-			rejectIfDuplicate(billableService, shortNameSearch, BillableService::getShortName, normalizedShortName,
+		if (checkShortName) {
+			rejectIfDuplicate(billableService.getShortName(), selfId, service::existsActiveBillableServiceByShortName,
 			    "shortName", "billing.error.billableService.shortNameDuplicate",
 			    "A billable service with this short name already exists.", errors);
 		}
@@ -90,32 +87,10 @@ public class BillableServiceValidator implements Validator {
 		}
 	}
 	
-	private void rejectIfDuplicate(BillableService target, BillableServiceSearch search,
-	        Function<BillableService, String> fieldExtractor, String normalizedValue, String fieldName, String errorCode,
-	        String defaultMessage, Errors errors) {
-		List<BillableService> candidates = fetchBillableServices(search);
-		for (BillableService existing : candidates) {
-			if (existing == null || Boolean.TRUE.equals(existing.getRetired())
-			        || (target.getId() != null && Objects.equals(existing.getId(), target.getId()))) {
-				continue;
-			}
-			String existingValue = fieldExtractor.apply(existing);
-			if (existingValue != null && existingValue.trim().equalsIgnoreCase(normalizedValue)) {
-				errors.rejectValue(fieldName, errorCode, defaultMessage);
-				return;
-			}
-		}
-	}
-	
-	private List<BillableService> fetchBillableServices(BillableServiceSearch search) {
-		BillableServiceService service = Context.getService(BillableServiceService.class);
-		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
-		try {
-			List<BillableService> results = service.getBillableServices(search, null);
-			return results != null ? results : Collections.emptyList();
-		}
-		finally {
-			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
+	private void rejectIfDuplicate(String value, Integer selfId, BiPredicate<String, Integer> duplicateCheck,
+	        String fieldName, String errorCode, String defaultMessage, Errors errors) {
+		if (duplicateCheck.test(value, selfId)) {
+			errors.rejectValue(fieldName, errorCode, defaultMessage);
 		}
 	}
 }

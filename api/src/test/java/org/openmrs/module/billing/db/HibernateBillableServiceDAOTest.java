@@ -306,4 +306,48 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 		BillableService deletedService = billableServiceDAO.getBillableService(serviceId);
 		assertNull(deletedService);
 	}
+	
+	@Test
+	public void existsActiveByNormalizedField_shouldMatchBackslashesAndLikeWildcardsLiterally() {
+		Concept concept = conceptService.getConcept(1002);
+		Concept serviceType = conceptService.getConcept(1000);
+		Concept serviceCategory = conceptService.getConcept(1001);
+		
+		BillableService backslashService = new BillableService();
+		backslashService.setName("Lab\\Panel");
+		backslashService.setShortName("A\\B");
+		backslashService.setConcept(concept);
+		backslashService.setServiceType(serviceType);
+		backslashService.setServiceCategory(serviceCategory);
+		backslashService.setServiceStatus(BillableServiceStatus.ENABLED);
+		backslashService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(backslashService);
+		
+		BillableService wildcardService = new BillableService();
+		wildcardService.setName("100% Coverage");
+		wildcardService.setShortName("PCT_100");
+		wildcardService.setConcept(concept);
+		wildcardService.setServiceType(serviceType);
+		wildcardService.setServiceCategory(serviceCategory);
+		wildcardService.setServiceStatus(BillableServiceStatus.ENABLED);
+		wildcardService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(wildcardService);
+		
+		Context.flushSession();
+		
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("Lab\\Panel", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("  lab\\panel  ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("  a\\b  ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("  100% coverage  ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("  pct_100  ", null));
+		
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Lab\\Panel", backslashService.getId()));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("A\\B", backslashService.getId()));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("LabPanel", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("100X Coverage", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("PCTX100", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Retired Service", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("Retired", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("   ", null));
+	}
 }
