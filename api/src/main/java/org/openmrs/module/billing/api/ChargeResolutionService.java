@@ -43,6 +43,16 @@ public interface ChargeResolutionService {
 	Bill findOpenPendingBill(Patient patient, Visit visit);
 	
 	/**
+	 * Whether consolidated episode billing applies to a charge with this visit context: the
+	 * {@code billing.episodeBillingMode} global property must be "visit" and the visit must be active.
+	 * When false, callers keep their legacy behavior (a new bill per charge).
+	 *
+	 * @param chargeVisit the visit associated with the charge's clinical context, may be null
+	 * @return true when a charge with this context should be appended to an open episode bill
+	 */
+	boolean isEpisodeConsolidationEligible(Visit chargeVisit);
+	
+	/**
 	 * Appends the billing item to the episode-appropriate bill: the visit's open PENDING bill when the
 	 * billing mode is "visit" and the charge's visit is active, otherwise a newly created bill linked
 	 * to the given visit (which may be closed — retrospective billing). The whole

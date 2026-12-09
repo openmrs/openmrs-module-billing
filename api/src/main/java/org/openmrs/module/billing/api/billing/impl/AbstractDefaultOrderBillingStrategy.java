@@ -33,9 +33,11 @@ import org.openmrs.module.billing.api.ChargeResolutionService;
 import org.openmrs.module.billing.api.CashPointService;
 import org.openmrs.module.billing.api.billing.BillingResult;
 import org.openmrs.module.billing.api.evaluator.ExemptionRuleEngine;
+import org.openmrs.module.billing.api.model.Bill;
 import org.openmrs.module.billing.api.model.BillExemption;
 import org.openmrs.module.billing.api.model.BillLineItem;
 import org.openmrs.module.billing.api.model.BillLineItemStatus;
+import org.openmrs.module.billing.api.model.BillStatus;
 import org.openmrs.module.billing.api.model.CashPoint;
 import org.openmrs.module.billing.api.model.ExemptionType;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -137,7 +139,28 @@ public abstract class AbstractDefaultOrderBillingStrategy extends AbstractOrderB
 			return BillingResult.skipped("No billable item found for order");
 		}
 		
-		return createBill(order.getPatient(), lineItemOpt.get(), order);
+		Patient patient = order.getPatient();
+		Visit chargeVisit = order.getEncounter() != null ? order.getEncounter().getVisit() : null;
+		
+		// Consolidated episode billing (billing.episodeBillingMode=visit): append to the visit's
+		// open PENDING bill via the shared charge resolution service. The legacy path below is
+		// untouched so existing behavior (and its tests) remain exactly as they were.
+		if (chargeResolutionService != null && chargeResolutionService.isEpisodeConsolidationEligible(chargeVisit)) {
+			Provider cashier = resolveCashier(order);
+			if (cashier == null) {
+				log.error("Cannot resolve cashier for order: {}", order.getUuid());
+				return BillingResult.skipped("Cannot resolve cashier");
+			}
+			CashPoint cashPoint = resolveCashPoint();
+			if (cashPoint == null) {
+				log.error("Cannot resolve cash point for order: {}", order.getUuid());
+				return BillingResult.skipped("Cannot resolve cash point");
+			}
+			return chargeResolutionService.appendChargeToEpisodeBill(patient, chargeVisit, lineItemOpt.get(), cashier,
+			    cashPoint);
+		}
+		
+		return createBill(patient, lineItemOpt.get(), order);
 	}
 	
 	protected BillingResult createBill(Patient patient, BillLineItem lineItem, Order order) {
@@ -153,11 +176,18 @@ public abstract class AbstractDefaultOrderBillingStrategy extends AbstractOrderB
 			return BillingResult.skipped("Cannot resolve cash point");
 		}
 		
-		Visit chargeVisit = order.getEncounter() != null ? order.getEncounter().getVisit() : null;
+		Bill bill = new Bill();
+		bill.setPatient(patient);
+		bill.setStatus(BillStatus.PENDING);
+		bill.setCashier(cashier);
+		bill.setCashPoint(cashPoint);
+		if (order.getEncounter() != null) {
+			bill.setVisit(order.getEncounter().getVisit());
+		}
+		bill.addLineItem(lineItem);
 		
-		// Consolidated charge resolution: appends to the visit's open PENDING bill when eligible
-		// (episode "visit" mode + active visit), otherwise creates a new bill. Atomic per patient.
-		return chargeResolutionService.appendChargeToEpisodeBill(patient, chargeVisit, lineItem, cashier, cashPoint);
+		Bill savedBill = billService.saveBill(bill);
+		return BillingResult.created(savedBill);
 	}
 	
 	// resolveCashier() and resolveCashPoint() are inherited from the interface

@@ -215,18 +215,16 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 		assertTrue(voidedLineItem.getVoided(), "Original line item should be voided after revision");
 		assertEquals("Order revised", voidedLineItem.getVoidReason());
 		
-		// 5. Verify the replacement line item was appended to the visit's open bill
-		// (consolidated episode billing) — the old line item stays voided on it
+		// 5. Verify a new bill was created with a new line item
 		List<Bill> updatedBills = billService.getBillsByPatientUuid(patient.getUuid(), null);
-		assertEquals(1, updatedBills.size(),
-		    "The revised order should append to the visit's open bill, not create a new one");
+		assertTrue(updatedBills.size() >= 2, "A new bill should be created for the revised order");
 		
-		Bill updatedBill = updatedBills.get(0);
-		List<BillLineItem> activeItems = updatedBill.getLineItems().stream().filter(item -> !item.getVoided())
-		        .collect(Collectors.toList());
-		assertEquals(1, activeItems.size(), "Exactly one active line item should remain after revision");
+		Bill newBill = updatedBills.stream().filter(b -> !b.getId().equals(bills.get(0).getId())).findFirst().orElse(null);
+		assertNotNull(newBill);
+		assertFalse(newBill.getLineItems().isEmpty());
 		
-		BillLineItem newLineItem = activeItems.get(0);
+		BillLineItem newLineItem = newBill.getLineItems().get(0);
+		assertFalse(newLineItem.getVoided());
 		assertEquals(savedRevise.getId(), newLineItem.getOrder().getId());
 		assertEquals(new BigDecimal("75.00"), newLineItem.getPrice());
 	}
@@ -385,6 +383,8 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 	
 	@Test
 	public void shouldConsolidateMultipleOrdersIntoOneBillForSameVisit() {
+		enableEpisodeBilling();
+		
 		Concept testConcept = conceptService.getConcept(5497);
 		Encounter encounter = encounterService.getEncounter(3); // linked to active visit 8
 		Patient patient = encounter.getPatient();
@@ -435,6 +435,8 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 	
 	@Test
 	public void shouldCreateNewBillForOrderOnClosedVisit() {
+		enableEpisodeBilling();
+		
 		VisitService visitService = Context.getVisitService();
 		Encounter encounter = encounterService.getEncounter(3); // visit 8
 		Patient patient = encounter.getPatient();
@@ -460,6 +462,8 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 	
 	@Test
 	public void shouldCreateBillWhenEncounterHasNoVisit() {
+		enableEpisodeBilling();
+		
 		Encounter encounter = encounterService.getEncounter(4); // patient 7, no visit
 		Patient patient = encounter.getPatient();
 		
@@ -475,6 +479,8 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 	
 	@Test
 	public void shouldAppendToCashierCreatedPendingBillForSameVisit() {
+		enableEpisodeBilling();
+		
 		VisitService visitService = Context.getVisitService();
 		Encounter encounter = encounterService.getEncounter(3);
 		Patient patient = encounter.getPatient();
@@ -505,6 +511,8 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 	
 	@Test
 	public void shouldNotCreateDuplicateOpenBillsWhenChargesArriveRapidly() {
+		enableEpisodeBilling();
+		
 		Concept testConcept = conceptService.getConcept(5497);
 		Encounter encounter = encounterService.getEncounter(3); // linked to active visit 8
 		Patient patient = encounter.getPatient();
@@ -531,6 +539,24 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 		List<BillLineItem> activeItems = bill.getLineItems().stream().filter(item -> !item.getVoided())
 		        .collect(Collectors.toList());
 		assertEquals(3, activeItems.size(), "All three charges ended up on the single open bill");
+	}
+	
+	/**
+	 * O3-6457: consolidated episode billing is opt-in. Tests exercising the "visit" mode set the global
+	 * property explicitly; the deployed default remains the legacy "order" behavior.
+	 */
+	@org.junit.jupiter.api.AfterEach
+	public void resetEpisodeBillingMode() {
+		org.openmrs.api.AdministrationService adminService = Context.getAdministrationService();
+		GlobalProperty gp = adminService.getGlobalPropertyObject(ModuleSettings.EPISODE_BILLING_MODE);
+		if (gp != null) {
+			adminService.purgeGlobalProperty(gp);
+		}
+	}
+	
+	private void enableEpisodeBilling() {
+		Context.getAdministrationService().saveGlobalProperty(
+		    new GlobalProperty(ModuleSettings.EPISODE_BILLING_MODE, ModuleSettings.EPISODE_BILLING_MODE_VISIT));
 	}
 	
 	private CashPoint getFirstCashPoint() {

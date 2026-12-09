@@ -69,10 +69,11 @@ public class ModuleSettings {
 	public static final String PATIENT_PAYMENT_STATUS_RESOLVER = "billing.patientPaymentStatusResolver";
 	
 	/**
-	 * Controls how automatic order billing groups charges into bills. "visit" (default): new orders
-	 * append line items to the patient's open PENDING bill for the same active visit, creating one only
-	 * when none exists (consolidated episode billing). "order": every order creates its own bill
-	 * (legacy behavior).
+	 * Controls how automatic order billing groups charges into bills. "order" (default): every order
+	 * creates its own bill (legacy behavior — preserves backward compatibility for existing deployments
+	 * and consumers). "visit": new orders append line items to the patient's open PENDING bill for the
+	 * same active visit, creating one only when none exists (consolidated episode billing) — an opt-in
+	 * behavior change.
 	 */
 	public static final String EPISODE_BILLING_MODE = "billing.episodeBillingMode";
 	
@@ -104,19 +105,19 @@ public class ModuleSettings {
 	public static String getEpisodeBillingMode() {
 		String mode = administrationService.getGlobalProperty(EPISODE_BILLING_MODE);
 		if (StringUtils.isBlank(mode)) {
-			return EPISODE_BILLING_MODE_VISIT;
-		}
-		
-		mode = mode.trim().toLowerCase();
-		if (EPISODE_BILLING_MODE_ORDER.equals(mode)) {
 			return EPISODE_BILLING_MODE_ORDER;
 		}
 		
-		if (!EPISODE_BILLING_MODE_VISIT.equals(mode)) {
-			log.warn("Unrecognized value '{}' for global property {}; falling back to '{}'", mode, EPISODE_BILLING_MODE,
-			    EPISODE_BILLING_MODE_VISIT);
+		mode = mode.trim().toLowerCase();
+		if (EPISODE_BILLING_MODE_VISIT.equals(mode)) {
+			return EPISODE_BILLING_MODE_VISIT;
 		}
-		return EPISODE_BILLING_MODE_VISIT;
+		
+		if (!EPISODE_BILLING_MODE_ORDER.equals(mode)) {
+			log.warn("Unrecognized value '{}' for global property {}; falling back to the legacy default '{}'", mode,
+			    EPISODE_BILLING_MODE, EPISODE_BILLING_MODE_ORDER);
+		}
+		return EPISODE_BILLING_MODE_ORDER;
 	}
 	
 	public static CashierSettings loadSettings() {

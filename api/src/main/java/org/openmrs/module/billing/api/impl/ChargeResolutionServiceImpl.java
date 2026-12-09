@@ -78,6 +78,11 @@ public class ChargeResolutionServiceImpl implements ChargeResolutionService {
 	}
 	
 	@Override
+	public boolean isEpisodeConsolidationEligible(Visit chargeVisit) {
+		return isVisitMode() && resolveActiveVisit(chargeVisit) != null;
+	}
+	
+	@Override
 	public BillingResult appendChargeToEpisodeBill(Patient patient, Visit chargeVisit, BillLineItem lineItem,
 	        Provider cashier, CashPoint cashPoint) {
 		if (patient == null) {

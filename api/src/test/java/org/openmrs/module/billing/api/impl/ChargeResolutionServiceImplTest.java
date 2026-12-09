@@ -55,6 +55,24 @@ public class ChargeResolutionServiceImplTest extends BaseModuleContextSensitiveT
 		executeDataSet(TestConstants.BASE_DATASET_DIR + "OrderBillingTest.xml");
 	}
 	
+	/**
+	 * O3-6457: consolidated episode billing is opt-in; tests exercising "visit" mode set the global
+	 * property explicitly.
+	 */
+	@org.junit.jupiter.api.AfterEach
+	public void resetEpisodeBillingMode() {
+		org.openmrs.api.AdministrationService adminService = Context.getAdministrationService();
+		org.openmrs.GlobalProperty gp = adminService.getGlobalPropertyObject(ModuleSettings.EPISODE_BILLING_MODE);
+		if (gp != null) {
+			adminService.purgeGlobalProperty(gp);
+		}
+	}
+	
+	private void enableEpisodeBilling() {
+		Context.getAdministrationService().saveGlobalProperty(
+		    new org.openmrs.GlobalProperty(ModuleSettings.EPISODE_BILLING_MODE, ModuleSettings.EPISODE_BILLING_MODE_VISIT));
+	}
+	
 	private BillLineItem newLineItem() {
 		BillLineItem lineItem = new BillLineItem();
 		lineItem.setPrice(new BigDecimal("75.00"));
@@ -66,6 +84,8 @@ public class ChargeResolutionServiceImplTest extends BaseModuleContextSensitiveT
 	
 	@Test
 	public void appendCharge_shouldCreateBillWhenNoOpenBillExists() {
+		enableEpisodeBilling();
+		
 		Encounter encounter = encounterService.getEncounter(3); // active visit 8
 		Patient patient = encounter.getPatient();
 		Visit visit = visitService.getVisit(8);
@@ -84,6 +104,8 @@ public class ChargeResolutionServiceImplTest extends BaseModuleContextSensitiveT
 	
 	@Test
 	public void appendCharge_shouldAppendToExistingOpenPendingBill() {
+		enableEpisodeBilling();
+		
 		Encounter encounter = encounterService.getEncounter(3);
 		Patient patient = encounter.getPatient();
 		Visit visit = visitService.getVisit(8);
@@ -104,6 +126,8 @@ public class ChargeResolutionServiceImplTest extends BaseModuleContextSensitiveT
 	
 	@Test
 	public void appendCharge_shouldAppendToCashierCreatedPendingBill() {
+		enableEpisodeBilling();
+		
 		Encounter encounter = encounterService.getEncounter(3);
 		Patient patient = encounter.getPatient();
 		Visit visit = visitService.getVisit(8);
@@ -150,6 +174,8 @@ public class ChargeResolutionServiceImplTest extends BaseModuleContextSensitiveT
 	
 	@Test
 	public void appendCharge_shouldCreateNewBillWhenNoVisit() {
+		enableEpisodeBilling();
+		
 		Encounter encounter = encounterService.getEncounter(4); // patient 7, no visit
 		Patient patient = encounter.getPatient();
 		

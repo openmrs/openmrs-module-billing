@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -40,8 +39,6 @@ import org.openmrs.TestOrder;
 import org.openmrs.Visit;
 import org.openmrs.module.billing.api.BillExemptionService;
 import org.openmrs.module.billing.api.BillService;
-import org.openmrs.module.billing.api.ChargeResolutionService;
-import org.openmrs.module.billing.api.billing.BillingResult;
 import org.openmrs.module.billing.api.BillableServiceService;
 import org.openmrs.module.billing.api.CashPointService;
 import org.openmrs.module.billing.api.ItemPriceService;
@@ -67,9 +64,6 @@ public class TestOrderBillingStrategyTest {
 	
 	@Mock
 	private BillService billService;
-	
-	@Mock
-	private ChargeResolutionService chargeResolutionService;
 	
 	@Mock
 	private CashPointService cashPointService;
@@ -157,7 +151,7 @@ public class TestOrderBillingStrategyTest {
 	}
 	
 	@Test
-	public void createBill_shouldPassEncounterVisitToChargeResolution() {
+	public void createBill_shouldInheritVisitFromOrderEncounter() {
 		Patient patient = new Patient();
 		Visit visit = new Visit();
 		Encounter encounter = new Encounter();
@@ -170,19 +164,17 @@ public class TestOrderBillingStrategyTest {
 		BillLineItem lineItem = new BillLineItem();
 		
 		when(cashPointService.getAllCashPoints(false)).thenReturn(Collections.singletonList(cashPoint));
-		when(chargeResolutionService.appendChargeToEpisodeBill(any(), any(), any(), any(), any()))
-		        .thenReturn(BillingResult.created(new Bill()));
+		when(billService.saveBill(any(Bill.class))).thenAnswer(inv -> inv.getArgument(0));
 		
 		strategy.createBill(patient, lineItem, order);
 		
-		ArgumentCaptor<Visit> visitCaptor = ArgumentCaptor.forClass(Visit.class);
-		verify(chargeResolutionService).appendChargeToEpisodeBill(eq(patient), visitCaptor.capture(), eq(lineItem),
-		    eq(cashier), eq(cashPoint));
-		assertEquals(visit, visitCaptor.getValue(), "The encounter's visit is passed through for episode resolution");
+		ArgumentCaptor<Bill> captor = ArgumentCaptor.forClass(Bill.class);
+		verify(billService).saveBill(captor.capture());
+		assertEquals(visit, captor.getValue().getVisit());
 	}
 	
 	@Test
-	public void createBill_shouldPassNullVisitWhenEncounterHasNoVisit() {
+	public void createBill_shouldLeaveVisitNullWhenEncounterHasNoVisit() {
 		Patient patient = new Patient();
 		Encounter encounter = new Encounter();
 		Provider cashier = new Provider();
@@ -193,14 +185,12 @@ public class TestOrderBillingStrategyTest {
 		BillLineItem lineItem = new BillLineItem();
 		
 		when(cashPointService.getAllCashPoints(false)).thenReturn(Collections.singletonList(cashPoint));
-		when(chargeResolutionService.appendChargeToEpisodeBill(any(), any(), any(), any(), any()))
-		        .thenReturn(BillingResult.created(new Bill()));
+		when(billService.saveBill(any(Bill.class))).thenAnswer(inv -> inv.getArgument(0));
 		
 		strategy.createBill(patient, lineItem, order);
 		
-		ArgumentCaptor<Visit> visitCaptor = ArgumentCaptor.forClass(Visit.class);
-		verify(chargeResolutionService).appendChargeToEpisodeBill(eq(patient), visitCaptor.capture(), eq(lineItem),
-		    eq(cashier), eq(cashPoint));
-		assertNull(visitCaptor.getValue(), "No visit on the encounter means null visit for resolution");
+		ArgumentCaptor<Bill> captor = ArgumentCaptor.forClass(Bill.class);
+		verify(billService).saveBill(captor.capture());
+		assertNull(captor.getValue().getVisit());
 	}
 }
