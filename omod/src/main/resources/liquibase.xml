@@ -1431,4 +1431,54 @@
 		                         onDelete="CASCADE"/>
 	</changeSet>
 
+	<changeSet id="openmrs.billing-014-20261201-add-view-billable-services-privilege" author="Wikum Weerakutti">
+		<preConditions onFail="MARK_RAN">
+			<sqlCheck expectedResult="0">SELECT COUNT(*) FROM privilege WHERE privilege = 'View Billable Services'</sqlCheck>
+		</preConditions>
+		<comment>Add the "View Billable Services" privilege so it can be granted to existing roles before module startup creates it.</comment>
+		<insert tableName="privilege">
+			<column name="privilege" value="View Billable Services"/>
+			<column name="description" value="Able to view billable services"/>
+			<column name="uuid" value="1f2038f2-b636-4865-a3dd-d6946bbb8566"/>
+		</insert>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-015-20261201-grant-view-billable-services-to-bill-managers" author="Wikum Weerakutti">
+		<preConditions onFail="MARK_RAN">
+			<sqlCheck expectedResult="0">SELECT COUNT(*) FROM role_privilege WHERE privilege = 'View Billable Services'</sqlCheck>
+		</preConditions>
+		<comment>Grant "View Billable Services" to roles having "Manage Cashier Bills" so they can keep billing after upgrading.</comment>
+		<sql>
+			INSERT INTO role_privilege (role, privilege)
+			SELECT role, 'View Billable Services'
+			FROM role_privilege
+			WHERE privilege = 'Manage Cashier Bills'
+		</sql>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-016-20261201-add-view-payment-modes-privilege" author="Wikum Weerakutti">
+		<preConditions onFail="MARK_RAN">
+			<sqlCheck expectedResult="0">SELECT COUNT(*) FROM privilege WHERE privilege = 'View Payment Modes'</sqlCheck>
+		</preConditions>
+		<comment>Add the "View Payment Modes" privilege so it can be granted to existing roles before module startup creates it.</comment>
+		<insert tableName="privilege">
+			<column name="privilege" value="View Payment Modes"/>
+			<column name="description" value="Able to view payment modes"/>
+			<column name="uuid" value="43e836b3-635d-4eac-ade6-6643dc065a49"/>
+		</insert>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-017-20261201-grant-view-payment-modes-to-bill-managers" author="Wikum Weerakutti">
+		<preConditions onFail="MARK_RAN">
+			<sqlCheck expectedResult="0">SELECT COUNT(*) FROM role_privilege WHERE privilege = 'View Payment Modes'</sqlCheck>
+		</preConditions>
+		<comment>Grant "View Payment Modes" to roles having "Manage Cashier Bills" or "View Cashier Bills" so they can keep billing and viewing bills after upgrading.</comment>
+		<sql>
+			INSERT INTO role_privilege (role, privilege)
+			SELECT DISTINCT role, 'View Payment Modes'
+			FROM role_privilege
+			WHERE privilege IN ('Manage Cashier Bills', 'View Cashier Bills')
+		</sql>
+	</changeSet>
+
 </databaseChangeLog>

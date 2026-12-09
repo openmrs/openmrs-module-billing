@@ -12,20 +12,24 @@ package org.openmrs.module.billing.api.impl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openmrs.Concept;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.BillExemptionService;
 import org.openmrs.module.billing.api.model.BillExemption;
 import org.openmrs.module.billing.api.model.ExemptionType;
+import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class BillExemptionServiceImplTest extends BaseModuleContextSensitiveTest {
 	
@@ -128,5 +132,47 @@ public class BillExemptionServiceImplTest extends BaseModuleContextSensitiveTest
 		
 		assertNotNull(updated);
 		assertEquals("Updated Name", updated.getName());
+	}
+	
+	@Test
+	public void shouldRequireViewPrivilegeToRead() {
+		Concept concept = conceptService.getConcept(100);
+		Context.logout();
+		
+		assertThrows(APIAuthenticationException.class, () -> service.getBillingExemptionById(1));
+		assertThrows(APIAuthenticationException.class, () -> service.getBillingExemptionByUuid(EXEMPTION_UUID_1));
+		assertThrows(APIAuthenticationException.class, () -> service.getExemptionsByConcept(concept, null, false));
+		assertThrows(APIAuthenticationException.class, () -> service.getExemptionsByItemType(ExemptionType.SERVICE, false));
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILL_EXEMPTIONS);
+		try {
+			assertNotNull(service.getBillingExemptionById(1));
+			assertNotNull(service.getBillingExemptionByUuid(EXEMPTION_UUID_1));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILL_EXEMPTIONS);
+		}
+	}
+	
+	@Test
+	public void shouldRequireManagePrivilegeToSave() {
+		BillExemption exemption = service.getBillingExemptionById(1);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILL_EXEMPTIONS);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> service.save(exemption));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILL_EXEMPTIONS);
+		}
+		
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_BILL_EXEMPTIONS);
+		try {
+			assertDoesNotThrow(() -> service.save(exemption));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_BILL_EXEMPTIONS);
+		}
 	}
 }
