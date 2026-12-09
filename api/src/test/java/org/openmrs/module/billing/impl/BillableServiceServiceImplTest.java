@@ -602,6 +602,23 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		assertTrue(shortNameEx.getErrors().hasFieldErrors("shortName"));
 	}
 	
+	@Test
+	public void saveBillableService_shouldRejectDuplicateWhenStoredOrIncomingFieldsHaveTabsOrNewlines() {
+		BillableService padded = createSampleService("\tConsultation\t", "\nOPDC\r\n");
+		billableServiceService.saveBillableService(padded);
+		Context.flushSession();
+		
+		BillableService duplicateName = createSampleService("Consultation", "UniqueOPDC");
+		ValidationException nameEx = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(duplicateName));
+		assertTrue(nameEx.getErrors().hasFieldErrors("name"));
+		
+		BillableService duplicateShortName = createSampleService("Unique Consultation", "OPDC");
+		ValidationException shortNameEx = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(duplicateShortName));
+		assertTrue(shortNameEx.getErrors().hasFieldErrors("shortName"));
+	}
+	
 	private BillableService createSampleService(String name, String shortName) {
 		Concept concept = conceptService.getConcept(1002);
 		Concept serviceType = conceptService.getConcept(1000);

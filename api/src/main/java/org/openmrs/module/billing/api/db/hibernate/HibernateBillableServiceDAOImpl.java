@@ -137,22 +137,34 @@ public class HibernateBillableServiceDAOImpl implements BillableServiceDAO {
 		if (StringUtils.isBlank(value)) {
 			return false;
 		}
+		String normalizedTarget = normalizeForComparison(value);
 		Session session = sessionFactory.getCurrentSession();
 		CriteriaBuilder cb = session.getCriteriaBuilder();
-		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
+		CriteriaQuery<String> cq = cb.createQuery(String.class);
 		Root<BillableService> root = cq.from(BillableService.class);
 		
 		List<Predicate> predicates = new ArrayList<>();
-		// Compare trimmed, lowercased values with SQL '=' so LIKE escapes/wildcards (\, %, _)
-		// are treated literally across H2 and MySQL.
-		predicates.add(cb.equal(cb.lower(cb.trim(root.get(fieldName))), value.trim().toLowerCase(Locale.ROOT)));
+		predicates.add(cb.isNotNull(root.get(fieldName)));
 		predicates.add(cb.equal(root.get("retired"), false));
 		if (excludeId != null) {
 			predicates.add(cb.notEqual(root.get("id"), excludeId));
 		}
 		
-		cq.select(cb.count(root)).where(predicates.toArray(new Predicate[0]));
-		return session.createQuery(cq).getSingleResult() > 0;
+		// Fetch only the single field column and apply identical Java normalization to both
+		// stored and incoming values, avoiding SQL dialect TRIM differences (e.g., MySQL TRIM
+		// not stripping tabs/newlines) and LIKE wildcard/escape ambiguities.
+		cq.select(root.<String> get(fieldName)).where(predicates.toArray(new Predicate[0]));
+		List<String> existingValues = session.createQuery(cq).getResultList();
+		for (String existing : existingValues) {
+			if (normalizedTarget.equals(normalizeForComparison(existing))) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	private String normalizeForComparison(String value) {
+		return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
 	}
 	
 	/**

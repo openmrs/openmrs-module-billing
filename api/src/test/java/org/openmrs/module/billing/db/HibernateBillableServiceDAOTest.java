@@ -350,4 +350,43 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("Retired", null));
 		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("   ", null));
 	}
+	
+	@Test
+	public void existsActiveByNormalizedField_shouldNormalizeTabsAndNewlinesIdentically() {
+		Concept concept = conceptService.getConcept(1002);
+		Concept serviceType = conceptService.getConcept(1000);
+		Concept serviceCategory = conceptService.getConcept(1001);
+		
+		BillableService paddedService = new BillableService();
+		paddedService.setName("\tConsultation\t");
+		paddedService.setShortName("\nOPDC\r\n");
+		paddedService.setConcept(concept);
+		paddedService.setServiceType(serviceType);
+		paddedService.setServiceCategory(serviceCategory);
+		paddedService.setServiceStatus(BillableServiceStatus.ENABLED);
+		paddedService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(paddedService);
+		
+		BillableService cleanService = new BillableService();
+		cleanService.setName("Clean Padded Check");
+		cleanService.setShortName("CPC");
+		cleanService.setConcept(concept);
+		cleanService.setServiceType(serviceType);
+		cleanService.setServiceCategory(serviceCategory);
+		cleanService.setServiceStatus(BillableServiceStatus.ENABLED);
+		cleanService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(cleanService);
+		
+		Context.flushSession();
+		
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("Consultation", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("  consultation\n", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("OPDC", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("\topdc ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("\tclean padded check\r\n", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("\ncpc\t", null));
+		
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Consultation", paddedService.getId()));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("OPDC", paddedService.getId()));
+	}
 }

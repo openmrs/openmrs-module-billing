@@ -239,6 +239,30 @@ public class BillableServiceValidatorTest extends BaseModuleContextSensitiveTest
 		assertTrue(duplicateErrors.hasFieldErrors("shortName"));
 	}
 	
+	@Test
+	public void validate_shouldRejectDuplicateWhenStoredOrIncomingFieldsArePaddedWithTabsOrNewlines() {
+		BillableService paddedStored = buildService("\tConsultation\t", "\nOPDC\r\n", 1000);
+		billableServiceService.saveBillableService(paddedStored);
+		Context.flushSession();
+		
+		BillableService unpaddedIncoming = buildService("consultation", "opdc", 1000);
+		Errors unpaddedErrors = new BeanPropertyBindingResult(unpaddedIncoming, "billableService");
+		validator.validate(unpaddedIncoming, unpaddedErrors);
+		
+		assertTrue(unpaddedErrors.hasFieldErrors("name"));
+		assertTrue(unpaddedErrors.hasFieldErrors("shortName"));
+		assertEquals("billing.error.billableService.nameDuplicate", unpaddedErrors.getFieldError("name").getCode());
+		assertEquals("billing.error.billableService.shortNameDuplicate",
+		    unpaddedErrors.getFieldError("shortName").getCode());
+		
+		BillableService paddedIncoming = buildService("\tgeneral consultation\r\n", "\ngen consult\t", 1000);
+		Errors paddedErrors = new BeanPropertyBindingResult(paddedIncoming, "billableService");
+		validator.validate(paddedIncoming, paddedErrors);
+		
+		assertTrue(paddedErrors.hasFieldErrors("name"));
+		assertTrue(paddedErrors.hasFieldErrors("shortName"));
+	}
+	
 	private BillableService buildService(String name, String shortName, int serviceTypeConceptId) {
 		Concept concept = conceptService.getConcept(1002);
 		Concept serviceType = conceptService.getConcept(serviceTypeConceptId);
