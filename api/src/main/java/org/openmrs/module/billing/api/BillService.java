@@ -94,14 +94,16 @@ public interface BillService extends OpenmrsService {
 	 * the same per-bill amount as the receipt "Due Amount". Bills in any other status contribute 0.
 	 * </p>
 	 *
-	 * @param patientName optional patient name query; null or blank means no name filter
+	 * @param billSearch the search criteria for the bills; only bills that match it are counted and
+	 *            summed. Patients are filtered the same way as in
+	 *            {@link #getBills(BillSearch, PagingInfo)}.
 	 * @param pagingInfo optional paging information (can be null for no paging). When provided, the
 	 *            total number of matching patients is set on it.
 	 * @return the summary rows for the requested page, or an empty list if none found
 	 * @throws org.openmrs.api.APIAuthenticationException if the user lacks VIEW_BILLS privilege
 	 */
 	@Authorized(PrivilegeConstants.VIEW_BILLS)
-	List<PatientBillSummary> getPatientBillSummaries(String patientName, PagingInfo pagingInfo);
+	List<PatientBillSummary> getPatientBillSummaries(BillSearch billSearch, PagingInfo pagingInfo);
 	
 	/**
 	 * Generates and downloads a receipt for the specified bill.

@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -30,6 +31,7 @@ import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.db.BillDAO;
 import org.openmrs.module.billing.api.model.Bill;
 import org.openmrs.module.billing.api.model.PatientBillSummary;
+import org.openmrs.module.billing.api.search.BillSearch;
 import org.openmrs.module.billing.api.model.Payment;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -62,7 +64,7 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	public void shouldReturnOneRowPerPatientSortedByLatestBillDate() {
 		PagingInfo pagingInfo = new PagingInfo(1, 10);
 		
-		List<PatientBillSummary> result = dao.getPatientBillSummaries(null, pagingInfo);
+		List<PatientBillSummary> result = dao.getPatientBillSummaries(new BillSearch(), pagingInfo);
 		
 		assertEquals(Arrays.asList(BOB, ALICE, CAROL), patientIds(result));
 		assertEquals(Long.valueOf(3L), pagingInfo.getTotalRecordCount());
@@ -93,6 +95,30 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	}
 	
 	@Test
+	public void shouldApplyBillSearchToBillCountAndTotalUnpaid() throws ParseException {
+		// Alice: 9101 (10 Jan, 150 due) is before the start date, so only 9102 (20 Jan, 75 due) counts.
+		BillSearch billSearch = byName("Alice");
+		billSearch.setStartDate(new Date(date("2026-01-15")));
+		
+		PatientBillSummary alice = row(dao.getPatientBillSummaries(billSearch, new PagingInfo(1, 10)), ALICE);
+		
+		assertEquals(Long.valueOf(1L), alice.getBillCount());
+		assertEquals(0, new BigDecimal("75.00").compareTo(alice.getTotalUnpaid()));
+	}
+	
+	@Test
+	public void shouldIgnoreVoidedBillsEvenWhenSearchIncludesVoided() {
+		// Alice's voided bill 9104 (999 due) must not be counted.
+		BillSearch billSearch = new BillSearch();
+		billSearch.setIncludeVoided(true);
+		
+		PatientBillSummary alice = row(dao.getPatientBillSummaries(billSearch, new PagingInfo(1, 10)), ALICE);
+		
+		assertEquals(Long.valueOf(3L), alice.getBillCount());
+		assertEquals(0, new BigDecimal("225.00").compareTo(alice.getTotalUnpaid()));
+	}
+	
+	@Test
 	public void shouldClampEachBillAtZeroSeparately() {
 		// Bob: 9106 is overpaid by 100 (counts 0) and 9112 has 100 due. The overpayment must not reduce
 		// the 100. The ADJUSTED (300) and REFUNDED (50) bills count 0.
@@ -111,11 +137,11 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	@Test
 	public void shouldPageByPatient() {
 		PagingInfo firstPage = new PagingInfo(1, 2);
-		assertEquals(Arrays.asList(BOB, ALICE), patientIds(dao.getPatientBillSummaries(null, firstPage)));
+		assertEquals(Arrays.asList(BOB, ALICE), patientIds(dao.getPatientBillSummaries(new BillSearch(), firstPage)));
 		assertEquals(Long.valueOf(3L), firstPage.getTotalRecordCount());
 		
 		PagingInfo secondPage = new PagingInfo(2, 2);
-		assertEquals(Arrays.asList(CAROL), patientIds(dao.getPatientBillSummaries(null, secondPage)));
+		assertEquals(Arrays.asList(CAROL), patientIds(dao.getPatientBillSummaries(new BillSearch(), secondPage)));
 		assertEquals(Long.valueOf(3L), secondPage.getTotalRecordCount());
 	}
 	
@@ -123,7 +149,7 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	public void shouldReturnEmptyPageAfterLastPatient() {
 		PagingInfo pagingInfo = new PagingInfo(3, 2);
 		
-		assertTrue(dao.getPatientBillSummaries(null, pagingInfo).isEmpty());
+		assertTrue(dao.getPatientBillSummaries(new BillSearch(), pagingInfo).isEmpty());
 		assertEquals(Long.valueOf(3L), pagingInfo.getTotalRecordCount());
 	}
 	
@@ -131,7 +157,7 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	public void shouldFilterByPatientName() {
 		PagingInfo pagingInfo = new PagingInfo(1, 10);
 		
-		assertEquals(Arrays.asList(ALICE), patientIds(dao.getPatientBillSummaries("Alice", pagingInfo)));
+		assertEquals(Arrays.asList(ALICE), patientIds(dao.getPatientBillSummaries(byName("Alice"), pagingInfo)));
 		assertEquals(Long.valueOf(1L), pagingInfo.getTotalRecordCount());
 	}
 	
@@ -139,7 +165,7 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	public void shouldFilterByPatientNameAcrossSeveralPatients() {
 		PagingInfo pagingInfo = new PagingInfo(1, 10);
 		
-		List<Integer> ids = patientIds(dao.getPatientBillSummaries("Summary", pagingInfo));
+		List<Integer> ids = patientIds(dao.getPatientBillSummaries(byName("Summary"), pagingInfo));
 		
 		// "Summary" also matches Vera, Dan, Erin and Gina, who must not be listed.
 		assertEquals(Arrays.asList(BOB, ALICE, CAROL), ids);
@@ -150,18 +176,18 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	public void shouldReturnEmptyWhenNoPatientMatchesName() {
 		PagingInfo pagingInfo = new PagingInfo(1, 10);
 		
-		assertTrue(dao.getPatientBillSummaries("Nobody", pagingInfo).isEmpty());
+		assertTrue(dao.getPatientBillSummaries(byName("Nobody"), pagingInfo).isEmpty());
 		assertEquals(Long.valueOf(0L), pagingInfo.getTotalRecordCount());
 	}
 	
 	@Test
 	public void shouldTreatBlankNameAsNoFilter() {
-		assertEquals(3, dao.getPatientBillSummaries("  ", new PagingInfo(1, 10)).size());
+		assertEquals(3, dao.getPatientBillSummaries(byName("  "), new PagingInfo(1, 10)).size());
 	}
 	
 	@Test
 	public void shouldReturnAllRowsWithoutPagingInfo() {
-		assertEquals(3, dao.getPatientBillSummaries(null, null).size());
+		assertEquals(3, dao.getPatientBillSummaries(new BillSearch(), null).size());
 	}
 	
 	@Test
@@ -192,7 +218,13 @@ public class PatientBillSummaryDAOTest extends BaseModuleContextSensitiveTest {
 	
 	/** All rows of the dataset: one page that is larger than the number of patients. */
 	private List<PatientBillSummary> allRows() {
-		return dao.getPatientBillSummaries(null, new PagingInfo(1, 10));
+		return dao.getPatientBillSummaries(new BillSearch(), new PagingInfo(1, 10));
+	}
+	
+	private static BillSearch byName(String patientName) {
+		BillSearch billSearch = new BillSearch();
+		billSearch.setPatientName(patientName);
+		return billSearch;
 	}
 	
 	private static List<Integer> patientIds(List<PatientBillSummary> rows) {

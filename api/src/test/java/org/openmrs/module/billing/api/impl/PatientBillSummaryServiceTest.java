@@ -22,6 +22,7 @@ import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.BillService;
 import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.model.PatientBillSummary;
+import org.openmrs.module.billing.api.search.BillSearch;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 public class PatientBillSummaryServiceTest extends BaseModuleContextSensitiveTest {
@@ -41,7 +42,7 @@ public class PatientBillSummaryServiceTest extends BaseModuleContextSensitiveTes
 		executeDataSet(TestConstants.BASE_DATASET_DIR + "CashPointTest.xml");
 		executeDataSet(TestConstants.BASE_DATASET_DIR + "PatientBillSummaryTest.xml");
 		
-		List<PatientBillSummary> result = service.getPatientBillSummaries(null, new PagingInfo(1, 10));
+		List<PatientBillSummary> result = service.getPatientBillSummaries(new BillSearch(), new PagingInfo(1, 10));
 		
 		assertEquals(3, result.size());
 		assertEquals(Integer.valueOf(9002), result.get(0).getPatient().getPatientId());
@@ -51,7 +52,7 @@ public class PatientBillSummaryServiceTest extends BaseModuleContextSensitiveTes
 	public void shouldRequireViewBillsPrivilege() {
 		Context.logout();
 		
-		assertThrows(APIAuthenticationException.class, () -> service.getPatientBillSummaries(null, null));
+		assertThrows(APIAuthenticationException.class, () -> service.getPatientBillSummaries(new BillSearch(), null));
 	}
 	
 	@Test
@@ -59,6 +60,6 @@ public class PatientBillSummaryServiceTest extends BaseModuleContextSensitiveTes
 		// "butch" (core standard test dataset) has only the Provider role, without View Cashier Bills.
 		Context.becomeUser("butch");
 		
-		assertThrows(APIAuthenticationException.class, () -> service.getPatientBillSummaries(null, null));
+		assertThrows(APIAuthenticationException.class, () -> service.getPatientBillSummaries(new BillSearch(), null));
 	}
 }

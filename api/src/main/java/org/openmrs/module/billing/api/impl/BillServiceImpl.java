@@ -119,8 +119,11 @@ public class BillServiceImpl extends BaseOpenmrsService implements BillService {
 	 */
 	@Override
 	@Transactional(readOnly = true)
-	public List<PatientBillSummary> getPatientBillSummaries(String patientName, PagingInfo pagingInfo) {
-		return billDAO.getPatientBillSummaries(patientName, pagingInfo);
+	public List<PatientBillSummary> getPatientBillSummaries(BillSearch billSearch, PagingInfo pagingInfo) {
+		if (billSearch == null) {
+			return Collections.emptyList();
+		}
+		return billDAO.getPatientBillSummaries(billSearch, pagingInfo);
 	}
 	
 	/**

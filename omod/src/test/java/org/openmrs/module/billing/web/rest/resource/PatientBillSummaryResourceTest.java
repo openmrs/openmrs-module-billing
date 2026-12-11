@@ -15,8 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -28,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
+import java.util.Objects;
 
 import javax.servlet.http.HttpServletRequest;
 
@@ -101,7 +101,8 @@ public class PatientBillSummaryResourceTest {
 	
 	private PagingInfo capturePaging(String expectedPatientName) {
 		ArgumentCaptor<PagingInfo> paging = ArgumentCaptor.forClass(PagingInfo.class);
-		verify(billService).getPatientBillSummaries(eq(expectedPatientName), paging.capture());
+		verify(billService).getPatientBillSummaries(argThat(s -> Objects.equals(expectedPatientName, s.getPatientName())),
+		    paging.capture());
 		return paging.getValue();
 	}
 	
@@ -118,14 +119,14 @@ public class PatientBillSummaryResourceTest {
 	public void doGetAll_shouldPassNullPatientName() {
 		resource.doGetAll(buildContext(null, 0, 10));
 		
-		verify(billService).getPatientBillSummaries(isNull(), any());
+		capturePaging(null);
 	}
 	
 	@Test
 	public void doSearch_shouldTreatBlankPatientNameAsAbsent() {
 		resource.doSearch(buildContext("  ", 0, 10));
 		
-		verify(billService).getPatientBillSummaries(isNull(), any());
+		capturePaging(null);
 	}
 	
 	@Test

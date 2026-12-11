@@ -16,6 +16,7 @@ import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.api.BillService;
 import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.model.PatientBillSummary;
+import org.openmrs.module.billing.api.search.BillSearch;
 import org.openmrs.module.billing.web.base.resource.PagingUtil;
 import org.openmrs.module.billing.web.rest.controller.base.CashierResourceController;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -68,10 +69,11 @@ public class PatientBillSummaryResource extends DelegatingCrudResource<PatientBi
 	}
 	
 	private AlreadyPaged<PatientBillSummary> getSummaries(RequestContext context) {
-		String patientName = StringUtils.trimToNull(context.getRequest().getParameter("patientName"));
+		BillSearch billSearch = new BillSearch();
+		billSearch.setPatientName(StringUtils.trimToNull(context.getRequest().getParameter("patientName")));
 		PagingInfo pagingInfo = PagingUtil.getPagingInfoFromContext(context);
 		
-		List<PatientBillSummary> result = Context.getService(BillService.class).getPatientBillSummaries(patientName,
+		List<PatientBillSummary> result = Context.getService(BillService.class).getPatientBillSummaries(billSearch,
 		    pagingInfo);
 		
 		return new AlreadyPaged<>(context, result, pagingInfo.hasMoreResults(), pagingInfo.getTotalRecordCount());

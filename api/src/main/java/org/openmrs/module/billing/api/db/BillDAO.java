@@ -95,14 +95,15 @@ public interface BillDAO {
 	 * never returned. Rows are ordered by the latest bill date descending, then patient id ascending.
 	 * Paging counts patients, not bills.
 	 *
-	 * @param patientName optional patient name query; null or blank means no name filter. Patients are
-	 *            matched the same way as {@link BillSearch#getPatientName()}.
+	 * @param billSearch the search criteria for the bills; only bills that match it are counted and
+	 *            summed. Patients are filtered the same way as in
+	 *            {@link #getBills(BillSearch, PagingInfo)}.
 	 * @param pagingInfo optional paging information (can be null for no paging). When provided, the
 	 *            total number of matching patients is always set on it.
 	 * @return the summary rows for the requested page, or an empty list if none found
 	 * @see PatientBillSummary
 	 */
-	List<PatientBillSummary> getPatientBillSummaries(String patientName, PagingInfo pagingInfo);
+	List<PatientBillSummary> getPatientBillSummaries(@Nonnull BillSearch billSearch, PagingInfo pagingInfo);
 	
 	/**
 	 * Persists a bill to the database.
