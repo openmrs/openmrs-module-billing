@@ -65,6 +65,29 @@ public interface BillableServiceService extends OpenmrsService {
 	List<BillableService> getBillableServices(BillableServiceSearch billableServiceSearch, PagingInfo pagingInfo);
 	
 	/**
+	 * Checks whether an active (non-retired) billable service exists with a case-insensitively and
+	 * whitespace-normalized matching {@code name}, optionally excluding a service ID during updates.
+	 *
+	 * @param name the service name to check
+	 * @param excludeId optional billable service ID to exclude from the check
+	 * @return true if a conflicting active billable service exists, false otherwise
+	 */
+	@Authorized({ PrivilegeConstants.VIEW_BILLABLE_SERVICES, PrivilegeConstants.MANAGE_BILLABLE_SERVICES })
+	boolean existsActiveBillableServiceByName(String name, Integer excludeId);
+	
+	/**
+	 * Checks whether an active (non-retired) billable service exists with a case-insensitively and
+	 * whitespace-normalized matching {@code shortName}, optionally excluding a service ID during
+	 * updates.
+	 *
+	 * @param shortName the service short name to check
+	 * @param excludeId optional billable service ID to exclude from the check
+	 * @return true if a conflicting active billable service exists, false otherwise
+	 */
+	@Authorized({ PrivilegeConstants.VIEW_BILLABLE_SERVICES, PrivilegeConstants.MANAGE_BILLABLE_SERVICES })
+	boolean existsActiveBillableServiceByShortName(String shortName, Integer excludeId);
+	
+	/**
 	 * Saves a billable service to the database.
 	 * <p>
 	 * If the billable service is new (no ID), it will be created. If it already exists, it will be

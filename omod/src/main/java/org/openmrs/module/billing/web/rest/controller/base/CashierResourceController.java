@@ -9,10 +9,17 @@
  */
 package org.openmrs.module.billing.web.rest.controller.base;
 
+import javax.servlet.http.HttpServletResponse;
+
+import org.openmrs.api.ValidationException;
+import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RestConstants;
+import org.openmrs.module.webservices.rest.web.RestUtil;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.MainResourceController;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 /**
  * REST controller for cashier resources.
@@ -26,5 +33,24 @@ public class CashierResourceController extends MainResourceController {
 	@Override
 	public String getNamespace() {
 		return RestConstants.VERSION_1 + CashierResourceController.BILLING_NAMESPACE;
+	}
+	
+	@ExceptionHandler(ValidationException.class)
+	@ResponseBody
+	public SimpleObject apiValidationExceptionHandler(ValidationException ex, HttpServletResponse response) {
+		return wrapApiValidationException(ex, response);
+	}
+	
+	/**
+	 * Converts an OpenMRS {@link ValidationException} thrown from the service layer into an HTTP 400
+	 * REST error response.
+	 */
+	public static SimpleObject wrapApiValidationException(ValidationException ex, HttpServletResponse response) {
+		response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+		if (ex.getErrors() != null) {
+			return RestUtil.wrapValidationErrorResponse(
+			    new org.openmrs.module.webservices.validation.ValidationException(ex.getMessage(), ex.getErrors()));
+		}
+		return RestUtil.wrapErrorResponse(ex, ex.getMessage());
 	}
 }
