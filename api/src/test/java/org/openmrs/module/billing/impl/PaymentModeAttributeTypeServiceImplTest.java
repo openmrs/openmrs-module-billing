@@ -13,13 +13,16 @@ import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.PaymentModeAttributeTypeService;
 import org.openmrs.module.billing.api.impl.PaymentModeAttributeTypeServiceImpl;
 import org.openmrs.module.billing.api.model.PaymentModeAttributeType;
+import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -182,5 +185,95 @@ public class PaymentModeAttributeTypeServiceImplTest extends BaseModuleContextSe
 	@Test
 	public void purgePaymentModeAttributeType_shouldThrowIfNull() {
 		assertThrows(IllegalArgumentException.class, () -> service.purgePaymentModeAttributeType(null));
+	}
+	
+	@Test
+	public void shouldRequireViewPaymentModesPrivilegeToRead() {
+		String uuid = service.getPaymentModeAttributeType(0).getUuid();
+		Context.logout();
+		
+		assertThrows(APIAuthenticationException.class, () -> service.getPaymentModeAttributeType(0));
+		assertThrows(APIAuthenticationException.class, () -> service.getPaymentModeAttributeTypeByUuid(uuid));
+		assertThrows(APIAuthenticationException.class, () -> service.getAllPaymentModeAttributeTypes(false));
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
+		try {
+			assertNotNull(service.getPaymentModeAttributeType(0));
+			assertNotNull(service.getPaymentModeAttributeTypeByUuid(uuid));
+			assertFalse(service.getAllPaymentModeAttributeTypes(false).isEmpty());
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
+		}
+	}
+	
+	@Test
+	public void shouldRequireManagePaymentModesPrivilegeToSave() {
+		PaymentModeAttributeType type = service.getPaymentModeAttributeType(0);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
+		Context.addProxyPrivilege(PrivilegeConstants.PURGE_PAYMENT_MODES);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> service.savePaymentModeAttributeType(type));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
+			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_PAYMENT_MODES);
+		}
+		
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_PAYMENT_MODES);
+		try {
+			assertDoesNotThrow(() -> service.savePaymentModeAttributeType(type));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_PAYMENT_MODES);
+		}
+	}
+	
+	@Test
+	public void shouldRequirePurgePaymentModesPrivilegeToPurge() {
+		PaymentModeAttributeType type = service.getPaymentModeAttributeType(0);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_PAYMENT_MODES);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> service.purgePaymentModeAttributeType(type));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_PAYMENT_MODES);
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_PAYMENT_MODES);
+		}
+		
+		Context.addProxyPrivilege(PrivilegeConstants.PURGE_PAYMENT_MODES);
+		try {
+			assertDoesNotThrow(() -> service.purgePaymentModeAttributeType(type));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_PAYMENT_MODES);
+		}
+	}
+	
+	@Test
+	public void shouldRejectCashierMetadataPrivileges() {
+		PaymentModeAttributeType type = service.getPaymentModeAttributeType(0);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_METADATA);
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_METADATA);
+		Context.addProxyPrivilege(PrivilegeConstants.PURGE_METADATA);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> service.getPaymentModeAttributeType(0));
+			assertThrows(APIAuthenticationException.class, () -> service.getPaymentModeAttributeTypeByUuid(type.getUuid()));
+			assertThrows(APIAuthenticationException.class, () -> service.getAllPaymentModeAttributeTypes(false));
+			assertThrows(APIAuthenticationException.class, () -> service.savePaymentModeAttributeType(type));
+			assertThrows(APIAuthenticationException.class, () -> service.purgePaymentModeAttributeType(type));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_METADATA);
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_METADATA);
+			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_METADATA);
+		}
 	}
 }

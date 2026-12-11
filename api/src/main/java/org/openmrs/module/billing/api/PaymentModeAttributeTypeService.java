@@ -18,18 +18,18 @@ import org.openmrs.module.billing.api.util.PrivilegeConstants;
 
 public interface PaymentModeAttributeTypeService extends OpenmrsService {
 	
-	@Authorized({ PrivilegeConstants.VIEW_METADATA })
+	@Authorized({ PrivilegeConstants.VIEW_PAYMENT_MODES })
 	PaymentModeAttributeType getPaymentModeAttributeType(Integer id);
 	
-	@Authorized({ PrivilegeConstants.VIEW_METADATA })
+	@Authorized({ PrivilegeConstants.VIEW_PAYMENT_MODES })
 	PaymentModeAttributeType getPaymentModeAttributeTypeByUuid(String uuid);
 	
-	@Authorized({ PrivilegeConstants.VIEW_METADATA })
+	@Authorized({ PrivilegeConstants.VIEW_PAYMENT_MODES })
 	List<PaymentModeAttributeType> getAllPaymentModeAttributeTypes(boolean includeRetired);
 	
-	@Authorized({ PrivilegeConstants.MANAGE_METADATA })
+	@Authorized({ PrivilegeConstants.MANAGE_PAYMENT_MODES })
 	PaymentModeAttributeType savePaymentModeAttributeType(PaymentModeAttributeType attributeType);
 	
-	@Authorized({ PrivilegeConstants.PURGE_METADATA })
+	@Authorized({ PrivilegeConstants.PURGE_PAYMENT_MODES })
 	void purgePaymentModeAttributeType(PaymentModeAttributeType attributeType);
 }
