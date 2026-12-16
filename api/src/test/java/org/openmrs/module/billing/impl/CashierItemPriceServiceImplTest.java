@@ -11,15 +11,18 @@ package org.openmrs.module.billing.impl;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openmrs.api.APIAuthenticationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.CashierItemPriceService;
 import org.openmrs.module.billing.api.model.CashierItemPrice;
+import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -162,5 +165,78 @@ public class CashierItemPriceServiceImplTest extends BaseModuleContextSensitiveT
 		List<CashierItemPrice> allItems = cashierItemPriceService.getCashierItemPrices(true);
 		assertNotNull(allItems);
 		assertEquals(3, allItems.size());
+	}
+	
+	@Test
+	public void shouldRequireViewPrivilegeToRead() {
+		String uuid = cashierItemPriceService.getCashierItemPrice(0).getUuid();
+		Context.logout();
+		
+		assertThrows(APIAuthenticationException.class, () -> cashierItemPriceService.getCashierItemPrice(0));
+		assertThrows(APIAuthenticationException.class, () -> cashierItemPriceService.getCashierItemPriceByUuid(uuid));
+		assertThrows(APIAuthenticationException.class, () -> cashierItemPriceService.getCashierItemPrices(false));
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_ITEM_PRICES);
+		try {
+			assertNotNull(cashierItemPriceService.getCashierItemPrice(0));
+			assertNotNull(cashierItemPriceService.getCashierItemPriceByUuid(uuid));
+			assertFalse(cashierItemPriceService.getCashierItemPrices(false).isEmpty());
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_ITEM_PRICES);
+		}
+	}
+	
+	@Test
+	public void shouldRequireManagePrivilegeToSaveAndRetire() {
+		CashierItemPrice entity = cashierItemPriceService.getCashierItemPrice(0);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_ITEM_PRICES);
+		Context.addProxyPrivilege(PrivilegeConstants.PURGE_ITEM_PRICES);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> cashierItemPriceService.saveCashierItemPrice(entity));
+			assertThrows(APIAuthenticationException.class,
+			    () -> cashierItemPriceService.retireCashierItemPrice(entity, "reason"));
+			assertThrows(APIAuthenticationException.class, () -> cashierItemPriceService.unretireCashierItemPrice(entity));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_ITEM_PRICES);
+			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_ITEM_PRICES);
+		}
+		
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ITEM_PRICES);
+		try {
+			assertDoesNotThrow(() -> cashierItemPriceService.saveCashierItemPrice(entity));
+			assertDoesNotThrow(() -> cashierItemPriceService.retireCashierItemPrice(entity, "reason"));
+			assertDoesNotThrow(() -> cashierItemPriceService.unretireCashierItemPrice(entity));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_ITEM_PRICES);
+		}
+	}
+	
+	@Test
+	public void shouldRequirePurgePrivilegeToPurge() {
+		CashierItemPrice entity = cashierItemPriceService.getCashierItemPrice(0);
+		Context.logout();
+		
+		Context.addProxyPrivilege(PrivilegeConstants.VIEW_ITEM_PRICES);
+		Context.addProxyPrivilege(PrivilegeConstants.MANAGE_ITEM_PRICES);
+		try {
+			assertThrows(APIAuthenticationException.class, () -> cashierItemPriceService.purgeCashierItemPrice(entity));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_ITEM_PRICES);
+			Context.removeProxyPrivilege(PrivilegeConstants.MANAGE_ITEM_PRICES);
+		}
+		
+		Context.addProxyPrivilege(PrivilegeConstants.PURGE_ITEM_PRICES);
+		try {
+			assertDoesNotThrow(() -> cashierItemPriceService.purgeCashierItemPrice(entity));
+		}
+		finally {
+			Context.removeProxyPrivilege(PrivilegeConstants.PURGE_ITEM_PRICES);
+		}
 	}
 }

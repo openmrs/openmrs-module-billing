@@ -244,6 +244,11 @@
 		<description>Able to purge bills</description>
 	</privilege>
 
+	<privilege>
+		<name>Delete Cashier Bills</name>
+		<description>Able to void and unvoid bills</description>
+	</privilege>
+
 	<!--  Discounts  -->
 	<privilege>
 		<name>Manage Bill Discounts</name>
@@ -281,6 +286,17 @@
 		<description>Able to view bill refunds</description>
 	</privilege>
 
+	<!--  Exemptions  -->
+	<privilege>
+		<name>View Bill Exemptions</name>
+		<description>Able to view bill exemptions and their rules</description>
+	</privilege>
+
+	<privilege>
+		<name>Manage Bill Exemptions</name>
+		<description>Able to add/edit/retire bill exemptions and their rules</description>
+	</privilege>
+
 	<!--  Metadata  -->
 	<privilege>
 		<name>View Cashier Metadata</name>
@@ -295,6 +311,54 @@
 	<privilege>
 		<name>Purge Cashier Metadata</name>
 		<description>Able to purge cashier module metadata</description>
+	</privilege>
+
+	<!--  Payment Modes  -->
+	<privilege>
+		<name>View Payment Modes</name>
+		<description>Able to view payment modes</description>
+	</privilege>
+
+	<privilege>
+		<name>Manage Payment Modes</name>
+		<description>Able to add/edit/retire payment modes</description>
+	</privilege>
+
+	<privilege>
+		<name>Purge Payment Modes</name>
+		<description>Able to purge payment modes</description>
+	</privilege>
+
+	<!--  Billable Services  -->
+	<privilege>
+		<name>View Billable Services</name>
+		<description>Able to view billable services</description>
+	</privilege>
+
+	<privilege>
+		<name>Manage Billable Services</name>
+		<description>Able to add/edit/retire billable services</description>
+	</privilege>
+
+	<privilege>
+		<name>Purge Billable Services</name>
+		<description>Able to purge billable services</description>
+	</privilege>
+
+	<!--  Cashier Item Prices  -->
+	<privilege>
+		<name>View Cashier Item Prices</name>
+		<description>Able to view item prices</description>
+	</privilege>
+
+	<privilege>
+		<name>Manage Cashier Item Prices</name>
+		<description>Able to add/edit/retire item prices</description>
+	</privilege>
+
+	<privilege>
+		<name>Purge Cashier Item Prices</name>
+		<description>Able to purge item prices</description>
 	</privilege>
 
 	<!--  Timesheets  -->
