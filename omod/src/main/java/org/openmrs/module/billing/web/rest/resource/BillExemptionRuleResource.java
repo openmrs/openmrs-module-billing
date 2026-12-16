@@ -36,7 +36,7 @@ import java.util.List;
  * REST sub-resource representing a {@link BillExemptionRule}.
  */
 @SubResource(parent = BillExemptionResource.class, path = "rule", supportedClass = BillExemptionRule.class, supportedOpenmrsVersions = {
-        "2.0 - 2.*" })
+        "2.7.8 - 9.*" })
 public class BillExemptionRuleResource extends DelegatingSubResource<BillExemptionRule, BillExemption, BillExemptionResource> {
 	
 	@Override
