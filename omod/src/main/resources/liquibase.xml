@@ -1480,5 +1480,45 @@
 			WHERE privilege IN ('Manage Cashier Bills', 'View Cashier Bills')
 		</sql>
 	</changeSet>
+	
+	<changeSet id="openmrs.billing-018-20261216-drop-cashier-item-attribute-table" author="Sudhanshu Raj">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="cashier_item_attribute"/>
+		</preConditions>
+		<comment>Drop unused legacy OpenHMIS Cashier table "cashier_item_attribute"</comment>
+		<dropTable tableName="cashier_item_attribute"/>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-019-20261216-drop-cashier-item-code-table" author="Sudhanshu Raj">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="cashier_item_code"/>
+		</preConditions>
+		<comment>Drop unused legacy OpenHMIS Cashier table "cashier_item_code"</comment>
+		<dropTable tableName="cashier_item_code"/>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-020-20261216-drop-cashier-item-table" author="Sudhanshu Raj">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="cashier_item"/>
+		</preConditions>
+		<comment>Drop unused legacy OpenHMIS Cashier table "cashier_item"</comment>
+		<dropTable tableName="cashier_item"/>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-021-20261216-drop-cashier-item-attribute-type-table" author="Sudhanshu Raj">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="cashier_item_attribute_type"/>
+		</preConditions>
+		<comment>Drop unused legacy OpenHMIS Cashier table "cashier_item_attribute_type"</comment>
+		<dropTable tableName="cashier_item_attribute_type"/>
+	</changeSet>
+
+	<changeSet id="openmrs.billing-022-20261216-drop-cashier-department-table" author="Sudhanshu Raj">
+		<preConditions onFail="MARK_RAN">
+			<tableExists tableName="cashier_department"/>
+		</preConditions>
+		<comment>Drop unused legacy OpenHMIS Cashier table "cashier_department"</comment>
+		<dropTable tableName="cashier_department"/>
+	</changeSet>
 
 </databaseChangeLog>
