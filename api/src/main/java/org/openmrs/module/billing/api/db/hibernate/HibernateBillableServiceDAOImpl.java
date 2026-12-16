@@ -19,6 +19,7 @@ import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.search.BillableServiceSearch;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
@@ -26,6 +27,7 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.openmrs.module.billing.api.db.hibernate.PagingUtil.applyPaging;
 
@@ -103,11 +105,66 @@ public class HibernateBillableServiceDAOImpl implements BillableServiceDAO {
 			predicates.add(cb.like(cb.lower(root.get("name")), "%" + billableServiceSearch.getName().toLowerCase() + "%"));
 		}
 		
+		if (StringUtils.isNotEmpty(billableServiceSearch.getShortName())) {
+			predicates.add(
+			    cb.like(cb.lower(root.get("shortName")), "%" + billableServiceSearch.getShortName().toLowerCase() + "%"));
+		}
+		
 		if (!billableServiceSearch.getIncludeRetired()) {
 			predicates.add(cb.equal(root.get("retired"), false));
 		}
 		
 		return predicates;
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
+	public boolean existsActiveBillableServiceByName(@Nonnull String name, @Nullable Integer excludeId) {
+		return existsActiveByNormalizedField("name", name, excludeId);
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
+	public boolean existsActiveBillableServiceByShortName(@Nonnull String shortName, @Nullable Integer excludeId) {
+		return existsActiveByNormalizedField("shortName", shortName, excludeId);
+	}
+	
+	private boolean existsActiveByNormalizedField(String fieldName, String value, Integer excludeId) {
+		if (StringUtils.isBlank(value)) {
+			return false;
+		}
+		String normalizedTarget = normalizeForComparison(value);
+		Session session = sessionFactory.getCurrentSession();
+		CriteriaBuilder cb = session.getCriteriaBuilder();
+		CriteriaQuery<String> cq = cb.createQuery(String.class);
+		Root<BillableService> root = cq.from(BillableService.class);
+		
+		List<Predicate> predicates = new ArrayList<>();
+		predicates.add(cb.isNotNull(root.get(fieldName)));
+		predicates.add(cb.equal(root.get("retired"), false));
+		if (excludeId != null) {
+			predicates.add(cb.notEqual(root.get("id"), excludeId));
+		}
+		
+		// Fetch only the single field column and apply identical Java normalization to both
+		// stored and incoming values, avoiding SQL dialect TRIM differences (e.g., MySQL TRIM
+		// not stripping tabs/newlines) and LIKE wildcard/escape ambiguities.
+		cq.select(root.<String> get(fieldName)).where(predicates.toArray(new Predicate[0]));
+		List<String> existingValues = session.createQuery(cq).getResultList();
+		for (String existing : existingValues) {
+			if (normalizedTarget.equals(normalizeForComparison(existing))) {
+				return true;
+			}
+		}
+		return false;
+	}
+	
+	private String normalizeForComparison(String value) {
+		return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
 	}
 	
 	/**

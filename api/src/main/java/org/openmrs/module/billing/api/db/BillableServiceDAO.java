@@ -14,6 +14,7 @@ import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.search.BillableServiceSearch;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
@@ -63,6 +64,27 @@ public interface BillableServiceDAO {
 	 * @see BillableServiceSearch
 	 */
 	List<BillableService> getBillableServices(@Nonnull BillableServiceSearch billableServiceSearch, PagingInfo pagingInfo);
+	
+	/**
+	 * Checks whether an active (non-retired) billable service exists with a case-insensitively and
+	 * whitespace-normalized matching {@code name}, optionally excluding a service ID during updates.
+	 *
+	 * @param name the service name to check (must not be null)
+	 * @param excludeId optional billable service ID to exclude from the check
+	 * @return true if a conflicting active billable service exists, false otherwise
+	 */
+	boolean existsActiveBillableServiceByName(@Nonnull String name, @Nullable Integer excludeId);
+	
+	/**
+	 * Checks whether an active (non-retired) billable service exists with a case-insensitively and
+	 * whitespace-normalized matching {@code shortName}, optionally excluding a service ID during
+	 * updates.
+	 *
+	 * @param shortName the service short name to check (must not be null)
+	 * @param excludeId optional billable service ID to exclude from the check
+	 * @return true if a conflicting active billable service exists, false otherwise
+	 */
+	boolean existsActiveBillableServiceByShortName(@Nonnull String shortName, @Nullable Integer excludeId);
 	
 	/**
 	 * Persists a billable service to the database.

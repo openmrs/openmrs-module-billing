@@ -233,6 +233,30 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 	}
 	
 	@Test
+	public void getBillableServices_shouldFilterByShortNamePartialMatch() {
+		BillableServiceSearch search = new BillableServiceSearch();
+		search.setShortName("consult");
+		
+		List<BillableService> services = billableServiceDAO.getBillableServices(search, null);
+		assertNotNull(services);
+		assertEquals(2, services.size());
+		
+		for (BillableService service : services) {
+			assertTrue(service.getShortName().toLowerCase().contains("consult"));
+		}
+	}
+	
+	@Test
+	public void getBillableServices_shouldExcludeRetiredWhenFilteringByShortName() {
+		BillableServiceSearch search = new BillableServiceSearch();
+		search.setShortName("retired");
+		
+		List<BillableService> services = billableServiceDAO.getBillableServices(search, null);
+		assertNotNull(services);
+		assertTrue(services.isEmpty());
+	}
+	
+	@Test
 	public void getBillableServices_shouldReturnEmptyListWhenSearchReturnsNoResults() {
 		BillableServiceSearch search = new BillableServiceSearch();
 		search.setName("NonexistentService");
@@ -281,5 +305,88 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 		
 		BillableService deletedService = billableServiceDAO.getBillableService(serviceId);
 		assertNull(deletedService);
+	}
+	
+	@Test
+	public void existsActiveByNormalizedField_shouldMatchBackslashesAndLikeWildcardsLiterally() {
+		Concept concept = conceptService.getConcept(1002);
+		Concept serviceType = conceptService.getConcept(1000);
+		Concept serviceCategory = conceptService.getConcept(1001);
+		
+		BillableService backslashService = new BillableService();
+		backslashService.setName("Lab\\Panel");
+		backslashService.setShortName("A\\B");
+		backslashService.setConcept(concept);
+		backslashService.setServiceType(serviceType);
+		backslashService.setServiceCategory(serviceCategory);
+		backslashService.setServiceStatus(BillableServiceStatus.ENABLED);
+		backslashService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(backslashService);
+		
+		BillableService wildcardService = new BillableService();
+		wildcardService.setName("100% Coverage");
+		wildcardService.setShortName("PCT_100");
+		wildcardService.setConcept(concept);
+		wildcardService.setServiceType(serviceType);
+		wildcardService.setServiceCategory(serviceCategory);
+		wildcardService.setServiceStatus(BillableServiceStatus.ENABLED);
+		wildcardService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(wildcardService);
+		
+		Context.flushSession();
+		
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("Lab\\Panel", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("  lab\\panel  ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("  a\\b  ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("  100% coverage  ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("  pct_100  ", null));
+		
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Lab\\Panel", backslashService.getId()));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("A\\B", backslashService.getId()));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("LabPanel", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("100X Coverage", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("PCTX100", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Retired Service", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("Retired", null));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("   ", null));
+	}
+	
+	@Test
+	public void existsActiveByNormalizedField_shouldNormalizeTabsAndNewlinesIdentically() {
+		Concept concept = conceptService.getConcept(1002);
+		Concept serviceType = conceptService.getConcept(1000);
+		Concept serviceCategory = conceptService.getConcept(1001);
+		
+		BillableService paddedService = new BillableService();
+		paddedService.setName("\tConsultation\t");
+		paddedService.setShortName("\nOPDC\r\n");
+		paddedService.setConcept(concept);
+		paddedService.setServiceType(serviceType);
+		paddedService.setServiceCategory(serviceCategory);
+		paddedService.setServiceStatus(BillableServiceStatus.ENABLED);
+		paddedService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(paddedService);
+		
+		BillableService cleanService = new BillableService();
+		cleanService.setName("Clean Padded Check");
+		cleanService.setShortName("CPC");
+		cleanService.setConcept(concept);
+		cleanService.setServiceType(serviceType);
+		cleanService.setServiceCategory(serviceCategory);
+		cleanService.setServiceStatus(BillableServiceStatus.ENABLED);
+		cleanService.setUuid(UUID.randomUUID().toString());
+		billableServiceDAO.saveBillableService(cleanService);
+		
+		Context.flushSession();
+		
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("Consultation", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("  consultation\n", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("OPDC", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("\topdc ", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByName("\tclean padded check\r\n", null));
+		assertTrue(billableServiceDAO.existsActiveBillableServiceByShortName("\ncpc\t", null));
+		
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Consultation", paddedService.getId()));
+		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("OPDC", paddedService.getId()));
 	}
 }

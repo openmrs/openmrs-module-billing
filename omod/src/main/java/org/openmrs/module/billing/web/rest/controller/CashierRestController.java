@@ -9,14 +9,20 @@
  */
 package org.openmrs.module.billing.web.rest.controller;
 
+import javax.servlet.http.HttpServletResponse;
+
+import org.openmrs.api.ValidationException;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.api.BillableServiceService;
 import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.web.rest.controller.base.CashierResourceController;
 import org.openmrs.module.billing.web.rest.restmapper.BillableServiceMapper;
+import org.openmrs.module.webservices.rest.SimpleObject;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.v1_0.controller.BaseRestController;
+import org.openmrs.module.webservices.validation.ValidateUtil;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -30,10 +36,17 @@ public class CashierRestController extends BaseRestController {
 	@ResponseBody
 	public Object get(@RequestBody BillableServiceMapper request) {
 		BillableService billableService = request.billableServiceMapper(request);
+		ValidateUtil.validate(billableService);
 		BillableServiceService service = Context.getService(BillableServiceService.class);
 		
 		service.saveBillableService(billableService);
 		
 		return true;
+	}
+	
+	@ExceptionHandler(ValidationException.class)
+	@ResponseBody
+	public SimpleObject apiValidationExceptionHandler(ValidationException ex, HttpServletResponse response) {
+		return CashierResourceController.wrapApiValidationException(ex, response);
 	}
 }
