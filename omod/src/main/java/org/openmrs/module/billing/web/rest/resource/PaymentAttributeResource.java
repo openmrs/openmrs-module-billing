@@ -44,7 +44,7 @@ import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceD
  * REST resource representing a {@link PaymentAttribute}.
  */
 @Resource(name = RestConstants.VERSION_1 + CashierResourceController.BILLING_NAMESPACE
-        + "/paymentAttribute", supportedClass = PaymentAttribute.class, supportedOpenmrsVersions = { "2.0 - 2.*" })
+        + "/paymentAttribute", supportedClass = PaymentAttribute.class, supportedOpenmrsVersions = { "2.7.8 - 9.*" })
 @Slf4j
 public class PaymentAttributeResource extends BaseRestAttributeDataResource<PaymentAttribute, PaymentModeAttributeType> {
 	
