@@ -88,6 +88,18 @@ public class OrderBillingEventListener implements BillingEventListener {
 	 * @param order a persisted order
 	 */
 	void processOrder(Order order) {
+		processOrderWithResult(order);
+	}
+	
+	/**
+	 * Process a single order through the billing strategy chain and return the billing result.
+	 * Package-visible so that integration tests can invoke the billing pipeline and assert on the
+	 * outcome without requiring a JMS broker.
+	 *
+	 * @param order a persisted order
+	 * @return the result produced by the first supporting billing strategy
+	 */
+	BillingResult processOrderWithResult(Order order) {
 		Order realOrder = HibernateUtil.getRealObjectFromProxy(order);
 		List<OrderBillingStrategy> strategies = Context.getRegisteredComponents(OrderBillingStrategy.class);
 		OrderComparator.sort(strategies);
@@ -113,10 +125,11 @@ public class OrderBillingEventListener implements BillingEventListener {
 						    result.getReason());
 						break;
 				}
-				return;
+				return result;
 			}
 		}
 		
 		log.debug("No billing strategy found for order type: {}", order.getClass().getSimpleName());
+		return BillingResult.skipped("No billing strategy found for order type");
 	}
 }

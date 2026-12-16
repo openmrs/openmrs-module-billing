@@ -325,11 +325,22 @@
 	<bean id="orderBillingEventListener"
 		  class="org.openmrs.module.billing.api.billing.OrderBillingEventListener"/>
 
+	<!-- Consolidated charge resolution shared by automatic and manual billing workflows (O3-6457) -->
+	<bean id="chargeResolutionService"
+		  class="org.openmrs.module.billing.api.impl.ChargeResolutionServiceImpl">
+		<property name="billService" ref="billService"/>
+		<property name="transactionManager" ref="transactionManager"/>
+	</bean>
+
 	<bean id="drugOrderBillingStrategy"
-		  class="org.openmrs.module.billing.api.billing.impl.DrugOrderBillingStrategy"/>
+		  class="org.openmrs.module.billing.api.billing.impl.DrugOrderBillingStrategy">
+		<property name="chargeResolutionService" ref="chargeResolutionService"/>
+	</bean>
 
 	<bean id="testOrderBillingStrategy"
-		  class="org.openmrs.module.billing.api.billing.impl.TestOrderBillingStrategy"/>
+		  class="org.openmrs.module.billing.api.billing.impl.TestOrderBillingStrategy">
+		<property name="chargeResolutionService" ref="chargeResolutionService"/>
+	</bean>
 
 	<bean id="ruleEngine"
 		  class="org.openmrs.module.billing.api.evaluator.ExemptionRuleEngine">
