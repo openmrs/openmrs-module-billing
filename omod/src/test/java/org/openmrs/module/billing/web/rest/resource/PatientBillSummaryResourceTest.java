@@ -40,7 +40,9 @@ import org.openmrs.Patient;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.api.BillService;
 import org.openmrs.module.billing.api.base.PagingInfo;
+import org.openmrs.module.billing.api.model.BillStatus;
 import org.openmrs.module.billing.api.model.PatientBillSummary;
+import org.openmrs.module.billing.api.search.BillSearch;
 import org.openmrs.module.webservices.rest.web.RequestContext;
 import org.openmrs.module.webservices.rest.web.representation.CustomRepresentation;
 import org.openmrs.module.webservices.rest.web.representation.NamedRepresentation;
@@ -127,6 +129,21 @@ public class PatientBillSummaryResourceTest {
 		resource.doSearch(buildContext("  ", 0, 10));
 		
 		capturePaging(null);
+	}
+	
+	@Test
+	public void doSearch_shouldPassBillSearchFilters() {
+		RequestContext context = buildContext("John", 0, 10);
+		when(context.getRequest().getParameter("status")).thenReturn("PENDING,POSTED");
+		when(context.getRequest().getParameter("cashPointUuid")).thenReturn("cash-point-uuid");
+		
+		resource.doSearch(context);
+		
+		ArgumentCaptor<BillSearch> search = ArgumentCaptor.forClass(BillSearch.class);
+		verify(billService).getPatientBillSummaries(search.capture(), any());
+		assertEquals("John", search.getValue().getPatientName());
+		assertEquals(Arrays.asList(BillStatus.PENDING, BillStatus.POSTED), search.getValue().getStatuses());
+		assertEquals("cash-point-uuid", search.getValue().getCashPointUuid());
 	}
 	
 	@Test

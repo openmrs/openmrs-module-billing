@@ -11,12 +11,12 @@ package org.openmrs.module.billing.web.rest.resource;
 
 import java.util.List;
 
-import org.apache.commons.lang3.StringUtils;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.api.BillService;
 import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.model.PatientBillSummary;
 import org.openmrs.module.billing.api.search.BillSearch;
+import org.openmrs.module.billing.web.base.resource.BillSearchUtil;
 import org.openmrs.module.billing.web.base.resource.PagingUtil;
 import org.openmrs.module.billing.web.rest.controller.base.CashierResourceController;
 import org.openmrs.module.webservices.rest.web.RequestContext;
@@ -32,11 +32,11 @@ import org.openmrs.module.webservices.rest.web.response.ResourceDoesNotSupportOp
 
 /**
  * Read-only REST resource that lists one {@link PatientBillSummary} row per patient with non-voided
- * bills. Paging counts patients. The optional {@code patientName} parameter filters patients by
- * name.
+ * bills. Paging counts patients. It takes the same search parameters as the bill resource, for
+ * example {@code patientName} and {@code status}, and the summaries count only the matching bills.
  */
 @Resource(name = RestConstants.VERSION_1 + CashierResourceController.BILLING_NAMESPACE
-        + "/patientBillSummary", supportedClass = PatientBillSummary.class, supportedOpenmrsVersions = { "2.0 - 2.*" })
+        + "/patientBillSummary", supportedClass = PatientBillSummary.class, supportedOpenmrsVersions = { "2.7.8 - 9.*" })
 public class PatientBillSummaryResource extends DelegatingCrudResource<PatientBillSummary> {
 	
 	/**
@@ -69,8 +69,7 @@ public class PatientBillSummaryResource extends DelegatingCrudResource<PatientBi
 	}
 	
 	private AlreadyPaged<PatientBillSummary> getSummaries(RequestContext context) {
-		BillSearch billSearch = new BillSearch();
-		billSearch.setPatientName(StringUtils.trimToNull(context.getRequest().getParameter("patientName")));
+		BillSearch billSearch = BillSearchUtil.buildBillSearchFromRequest(context);
 		PagingInfo pagingInfo = PagingUtil.getPagingInfoFromContext(context);
 		
 		List<PatientBillSummary> result = Context.getService(BillService.class).getPatientBillSummaries(billSearch,

@@ -163,6 +163,18 @@ public class HibernateBillDAO implements BillDAO {
 		Session session = sessionFactory.getCurrentSession();
 		CriteriaBuilder cb = session.getCriteriaBuilder();
 		
+		// Run the patient name search once. The page and count queries reuse the result.
+		List<Patient> matchingPatients = null;
+		if (StringUtils.isNotBlank(billSearch.getPatientName())) {
+			matchingPatients = getPatientsByName(billSearch.getPatientName());
+			if (matchingPatients.isEmpty()) {
+				if (pagingInfo != null) {
+					pagingInfo.setTotalRecordCount(0L);
+				}
+				return new ArrayList<>();
+			}
+		}
+		
 		// One page of patients with their bill count and latest bill date. The same patient id
 		// expression is used in SELECT, GROUP BY and ORDER BY so the query is valid on PostgreSQL.
 		CriteriaQuery<Object[]> cq = cb.createQuery(Object[].class);
@@ -171,8 +183,8 @@ public class HibernateBillDAO implements BillDAO {
 		Expression<Integer> patientId = patient.get(FIELD_PATIENT_ID);
 		Expression<Date> latestBillDate = cb.greatest(root.<Date> get(FIELD_DATE_CREATED));
 		cq.multiselect(patientId, cb.count(root), latestBillDate)
-		        .where(buildPatientBillSummaryPredicates(cb, cq, root, patient, billSearch)).groupBy(patientId)
-		        .orderBy(cb.desc(latestBillDate), cb.asc(patientId));
+		        .where(buildPatientBillSummaryPredicates(cb, cq, root, patient, billSearch, matchingPatients))
+		        .groupBy(patientId).orderBy(cb.desc(latestBillDate), cb.asc(patientId));
 		
 		TypedQuery<Object[]> pageQuery = session.createQuery(cq);
 		if (pagingInfo != null && pagingInfo.getPage() > 0 && pagingInfo.getPageSize() > 0) {
@@ -182,7 +194,7 @@ public class HibernateBillDAO implements BillDAO {
 		List<Object[]> page = pageQuery.getResultList();
 		
 		if (pagingInfo != null) {
-			pagingInfo.setTotalRecordCount(countPatientsWithBills(session, cb, billSearch));
+			pagingInfo.setTotalRecordCount(countPatientsWithBills(session, cb, billSearch, matchingPatients));
 		}
 		if (page.isEmpty()) {
 			return new ArrayList<>();
@@ -200,7 +212,8 @@ public class HibernateBillDAO implements BillDAO {
 		        .collect(Collectors.toMap(Patient::getPatientId, p -> p));
 		
 		// Unpaid amounts from the open bills of these patients, computed with the Bill rules. The bills
-		// are filtered with the same search as the page, so the totals match the bill counts.
+		// are filtered with the same search as the page, so the totals match the bill counts. The name
+		// filter is not needed here, because the bills are already limited to the page's patients.
 		CriteriaQuery<Bill> openBillsQuery = cb.createQuery(Bill.class);
 		Root<Bill> bill = openBillsQuery.from(Bill.class);
 		bill.fetch("lineItems", JoinType.LEFT);
@@ -208,7 +221,7 @@ public class HibernateBillDAO implements BillDAO {
 		bill.fetch("discounts", JoinType.LEFT);
 		Join<Bill, Patient> billPatient = bill.join(FIELD_PATIENT);
 		List<Predicate> openBillPredicates = new ArrayList<>(
-		        Arrays.asList(buildPatientBillSummaryPredicates(cb, openBillsQuery, bill, billPatient, billSearch)));
+		        Arrays.asList(buildPatientBillSummaryPredicates(cb, openBillsQuery, bill, billPatient, billSearch, null)));
 		openBillPredicates.add(billPatient.get(FIELD_PATIENT_ID).in(patientIds));
 		openBillPredicates.add(bill.get(FIELD_STATUS).in(UNPAID_BILL_STATUSES));
 		openBillsQuery.select(bill).distinct(true).where(openBillPredicates.toArray(new Predicate[0]));
@@ -229,18 +242,26 @@ public class HibernateBillDAO implements BillDAO {
 		return result;
 	}
 	
-	private Long countPatientsWithBills(Session session, CriteriaBuilder cb, BillSearch billSearch) {
+	private Long countPatientsWithBills(Session session, CriteriaBuilder cb, BillSearch billSearch,
+	        List<Patient> matchingPatients) {
 		CriteriaQuery<Long> cq = cb.createQuery(Long.class);
 		Root<Bill> root = cq.from(Bill.class);
 		Join<Bill, Patient> patient = root.join(FIELD_PATIENT);
 		cq.select(cb.countDistinct(patient.get(FIELD_PATIENT_ID)))
-		        .where(buildPatientBillSummaryPredicates(cb, cq, root, patient, billSearch));
+		        .where(buildPatientBillSummaryPredicates(cb, cq, root, patient, billSearch, matchingPatients));
 		return session.createQuery(cq).getSingleResult();
 	}
 	
+	/**
+	 * Builds the bill search predicates for the summary queries. The patient name in the search is not
+	 * used. The caller resolves it once and passes the matching patients, or null for no name filter.
+	 */
 	private Predicate[] buildPatientBillSummaryPredicates(CriteriaBuilder cb, CriteriaQuery<?> cq, Root<Bill> root,
-	        Join<Bill, Patient> patient, BillSearch billSearch) {
-		List<Predicate> predicates = buildBillSearchPredicate(cb, cq, root, billSearch);
+	        Join<Bill, Patient> patient, BillSearch billSearch, List<Patient> matchingPatients) {
+		List<Predicate> predicates = buildBillSearchPredicate(cb, cq, root, billSearch, false);
+		if (matchingPatients != null) {
+			predicates.add(root.get(FIELD_PATIENT).in(matchingPatients));
+		}
 		// Summaries never include voided bills, even when the search asks for them.
 		predicates.add(cb.equal(root.get(FIELD_VOIDED), false));
 		predicates.add(cb.equal(patient.get(FIELD_VOIDED), false));
@@ -266,13 +287,18 @@ public class HibernateBillDAO implements BillDAO {
 	
 	private List<Predicate> buildBillSearchPredicate(CriteriaBuilder cb, CriteriaQuery<?> cq, Root<Bill> root,
 	        BillSearch billSearch) {
+		return buildBillSearchPredicate(cb, cq, root, billSearch, true);
+	}
+	
+	private List<Predicate> buildBillSearchPredicate(CriteriaBuilder cb, CriteriaQuery<?> cq, Root<Bill> root,
+	        BillSearch billSearch, boolean filterByPatientName) {
 		List<Predicate> predicates = new ArrayList<>();
 		
 		if (billSearch.getPatientUuid() != null) {
 			predicates.add(cb.equal(root.get("patient").get("uuid"), billSearch.getPatientUuid()));
 		}
 		
-		if (StringUtils.isNotBlank(billSearch.getPatientName())) {
+		if (filterByPatientName && StringUtils.isNotBlank(billSearch.getPatientName())) {
 			predicates.add(buildPatientNamePredicate(cb, root, billSearch.getPatientName()));
 		}
 		
@@ -330,12 +356,17 @@ public class HibernateBillDAO implements BillDAO {
 	}
 	
 	private Predicate buildPatientNamePredicate(CriteriaBuilder cb, Root<Bill> root, String patientName) {
-		List<Patient> matchingPatients = Context.getRegisteredComponent("patientDAO", HibernatePatientDAO.class)
-		        .getPatients(patientName, 0, null);
-		if (matchingPatients != null && !matchingPatients.isEmpty()) {
+		List<Patient> matchingPatients = getPatientsByName(patientName);
+		if (!matchingPatients.isEmpty()) {
 			return root.get("patient").in(matchingPatients);
 		}
 		return cb.disjunction();
+	}
+	
+	private List<Patient> getPatientsByName(String patientName) {
+		List<Patient> matchingPatients = Context.getRegisteredComponent("patientDAO", HibernatePatientDAO.class)
+		        .getPatients(patientName, 0, null);
+		return matchingPatients != null ? matchingPatients : new ArrayList<>();
 	}
 	
 }
