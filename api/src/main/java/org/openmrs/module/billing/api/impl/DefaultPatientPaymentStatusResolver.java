@@ -45,7 +45,8 @@ public class DefaultPatientPaymentStatusResolver implements PatientPaymentStatus
 		}
 		
 		boolean hasOutstanding = activeBills.stream()
-		        .anyMatch(b -> b.getStatus() == BillStatus.PENDING || b.getStatus() == BillStatus.POSTED);
+		        .anyMatch(b -> b.getStatus() == BillStatus.PENDING || (b.getStatus() == BillStatus.POSTED
+		                && (b.hasDiscountDrift() || b.getAmountAfterDiscount().compareTo(b.getTotalPayments()) > 0)));
 		
 		String reason = Context.getMessageSourceService().getMessage(hasOutstanding ? MSG_OUTSTANDING : MSG_NO_OUTSTANDING);
 		return PatientPaymentStatusResult.builder()

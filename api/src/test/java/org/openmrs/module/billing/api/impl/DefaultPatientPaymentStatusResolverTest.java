@@ -18,6 +18,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
 
@@ -33,7 +34,12 @@ import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
 import org.openmrs.module.billing.api.BillService;
 import org.openmrs.module.billing.api.model.Bill;
+import org.openmrs.module.billing.api.model.BillDiscount;
+import org.openmrs.module.billing.api.model.BillLineItem;
 import org.openmrs.module.billing.api.model.BillStatus;
+import org.openmrs.module.billing.api.model.DiscountStatus;
+import org.openmrs.module.billing.api.model.DiscountType;
+import org.openmrs.module.billing.api.model.Payment;
 import org.openmrs.module.billing.api.model.PatientPaymentStatus;
 import org.openmrs.module.billing.api.model.PatientPaymentStatusResult;
 
@@ -97,13 +103,72 @@ public class DefaultPatientPaymentStatusResolverTest {
 	}
 	
 	@Test
-	public void resolve_shouldReturnUnpaidWhenAnyBillIsPosted() {
+	public void resolve_shouldReturnUnpaidWhenPostedBillHasOutstandingBalance() {
 		when(billService.getBillsByPatientUuid(PATIENT_UUID, null))
 		        .thenReturn(Collections.singletonList(bill(BillStatus.POSTED, false)));
 		
 		assertEquals(PatientPaymentStatus.UNPAID, resolver.resolve(patient).getStatus());
 	}
 	
+	@Test
+	public void resolve_shouldReturnPaidWhenPostedBillIsFullyDiscounted() {
+		Bill bill = bill(BillStatus.POSTED, false);
+		addPercentageDiscount(bill, 100, DiscountStatus.APPROVED);
+		when(billService.getBillsByPatientUuid(PATIENT_UUID, null)).thenReturn(Collections.singletonList(bill));
+
+		PatientPaymentStatusResult result = resolver.resolve(patient);
+
+		assertEquals(PatientPaymentStatus.PAID, result.getStatus());
+		assertEquals("No outstanding bills", result.getReason());
+	}
+
+	@Test
+	public void resolve_shouldReturnUnpaidWhenDiscountIsPendingOrPartial() {
+		Bill pendingDiscount = bill(BillStatus.POSTED, false);
+		addPercentageDiscount(pendingDiscount, 100, DiscountStatus.PENDING);
+		Bill partialDiscount = bill(BillStatus.POSTED, false);
+		addPercentageDiscount(partialDiscount, 50, DiscountStatus.APPROVED);
+		when(billService.getBillsByPatientUuid(PATIENT_UUID, null))
+		        .thenReturn(Collections.singletonList(pendingDiscount))
+		        .thenReturn(Collections.singletonList(partialDiscount));
+
+		assertEquals(PatientPaymentStatus.UNPAID, resolver.resolve(patient).getStatus());
+		assertEquals(PatientPaymentStatus.UNPAID, resolver.resolve(patient).getStatus());
+	}
+
+	@Test
+	public void resolve_shouldReturnPaidWhenPaymentsCoverDiscountedPostedBill() {
+		Bill bill = bill(BillStatus.POSTED, false);
+		addPercentageDiscount(bill, 50, DiscountStatus.APPROVED);
+		Payment payment = new Payment();
+		payment.setAmountTendered(BigDecimal.valueOf(50));
+		payment.setVoided(false);
+		bill.addPayment(payment);
+		bill.setStatus(BillStatus.POSTED);
+		when(billService.getBillsByPatientUuid(PATIENT_UUID, null)).thenReturn(Collections.singletonList(bill));
+
+		assertEquals(PatientPaymentStatus.PAID, resolver.resolve(patient).getStatus());
+	}
+
+	@Test
+	public void resolve_shouldReturnUnpaidWhenPostedBillHasDiscountDrift() {
+		Bill bill = bill(BillStatus.POSTED, false);
+		addDiscount(bill, 110, DiscountType.FIXED_AMOUNT, DiscountStatus.APPROVED);
+		when(billService.getBillsByPatientUuid(PATIENT_UUID, null)).thenReturn(Collections.singletonList(bill));
+
+		assertEquals(PatientPaymentStatus.UNPAID, resolver.resolve(patient).getStatus());
+	}
+
+	@Test
+	public void resolve_shouldReturnUnpaidWhenAnotherBillHasOutstandingBalance() {
+		Bill discountedBill = bill(BillStatus.POSTED, false);
+		addPercentageDiscount(discountedBill, 100, DiscountStatus.APPROVED);
+		when(billService.getBillsByPatientUuid(PATIENT_UUID, null))
+		        .thenReturn(Arrays.asList(discountedBill, bill(BillStatus.POSTED, false)));
+
+		assertEquals(PatientPaymentStatus.UNPAID, resolver.resolve(patient).getStatus());
+	}
+
 	@Test
 	public void resolve_shouldReturnPaidWhenAllBillsArePaid() {
 		when(billService.getBillsByPatientUuid(PATIENT_UUID, null))
@@ -161,6 +226,24 @@ public class DefaultPatientPaymentStatusResolverTest {
 		Bill bill = new Bill();
 		bill.setStatus(status);
 		bill.setVoided(voided);
+		BillLineItem lineItem = new BillLineItem();
+		lineItem.setPrice(BigDecimal.valueOf(100));
+		lineItem.setQuantity(1);
+		lineItem.setVoided(false);
+		bill.setLineItems(Collections.singletonList(lineItem));
 		return bill;
+	}
+
+	private void addPercentageDiscount(Bill bill, int amount, DiscountStatus status) {
+		addDiscount(bill, amount, DiscountType.PERCENTAGE, status);
+	}
+
+	private void addDiscount(Bill bill, int amount, DiscountType type, DiscountStatus status) {
+		BillDiscount discount = new BillDiscount();
+		discount.setDiscountType(type);
+		discount.setDiscountValue(BigDecimal.valueOf(amount));
+		discount.setStatus(status);
+		discount.setVoided(false);
+		bill.addDiscount(discount);
 	}
 }
