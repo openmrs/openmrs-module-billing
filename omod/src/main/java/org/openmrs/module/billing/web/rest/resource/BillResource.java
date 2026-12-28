@@ -10,13 +10,9 @@
 package org.openmrs.module.billing.web.rest.resource;
 
 import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -35,18 +31,16 @@ import org.openmrs.module.billing.api.model.BillLineItem;
 import org.openmrs.module.billing.api.model.BillRefund;
 import org.openmrs.module.billing.api.model.BillStatus;
 import org.openmrs.module.billing.api.model.CashPoint;
-import org.openmrs.module.billing.api.model.DiscountStatus;
 import org.openmrs.module.billing.api.model.Payment;
-import org.openmrs.module.billing.api.model.RefundStatus;
 import org.openmrs.module.billing.api.model.Timesheet;
 import org.openmrs.module.billing.api.search.BillSearch;
 import org.openmrs.module.billing.api.util.PrivilegeConstants;
 import org.openmrs.module.billing.api.util.RoundingUtil;
 import org.openmrs.module.billing.web.base.resource.BaseRestDataResource;
+import org.openmrs.module.billing.web.base.resource.BillSearchUtil;
 import org.openmrs.module.billing.web.base.resource.PagingUtil;
 import org.openmrs.module.billing.web.rest.controller.base.CashierResourceController;
 import org.openmrs.module.webservices.rest.web.RequestContext;
-import org.openmrs.module.webservices.rest.web.ConversionUtil;
 import org.openmrs.module.webservices.rest.web.RestConstants;
 import org.openmrs.module.webservices.rest.web.annotation.PropertyGetter;
 import org.openmrs.module.webservices.rest.web.annotation.PropertySetter;
@@ -57,8 +51,6 @@ import org.openmrs.module.webservices.rest.web.representation.Representation;
 import org.openmrs.module.webservices.rest.web.resource.impl.AlreadyPaged;
 import org.openmrs.module.webservices.rest.web.resource.impl.DataDelegatingCrudResource;
 import org.openmrs.module.webservices.rest.web.resource.impl.DelegatingResourceDescription;
-import org.openmrs.module.webservices.rest.web.response.ConversionException;
-import org.openmrs.module.webservices.rest.web.response.InvalidSearchException;
 import org.openmrs.module.webservices.rest.web.response.ResponseException;
 import org.springframework.web.client.RestClientException;
 
@@ -216,7 +208,7 @@ public class BillResource extends DataDelegatingCrudResource<Bill> {
 	
 	@Override
 	protected AlreadyPaged<Bill> doSearch(RequestContext context) {
-		BillSearch billSearch = buildBillSearchFromRequest(context);
+		BillSearch billSearch = BillSearchUtil.buildBillSearchFromRequest(context);
 		PagingInfo pagingInfo = PagingUtil.getPagingInfoFromContext(context);
 		
 		BillService service = Context.getService(BillService.class);
@@ -322,107 +314,5 @@ public class BillResource extends DataDelegatingCrudResource<Bill> {
 			}
 			bill.setCashPoint(cashPoint);
 		}
-	}
-	
-	private BillSearch buildBillSearchFromRequest(RequestContext context) {
-		BillSearch billSearch = new BillSearch();
-		
-		String patientUuid = context.getRequest().getParameter("patientUuid");
-		if (StringUtils.isNotBlank(patientUuid)) {
-			billSearch.setPatientUuid(patientUuid);
-		}
-		
-		String patientName = context.getRequest().getParameter("patientName");
-		if (StringUtils.isNotBlank(patientName)) {
-			billSearch.setPatientName(patientName);
-		}
-		
-		String status = context.getRequest().getParameter("status");
-		if (StringUtils.isNotBlank(status)) {
-			List<BillStatus> statuses = Arrays.stream(status.split(",")).map(String::trim).filter(StringUtils::isNotBlank)
-			        .map(s -> BillStatus.valueOf(s.toUpperCase(Locale.ROOT))).collect(Collectors.toList());
-			billSearch.setStatuses(statuses);
-		}
-		
-		String cashPointUuid = context.getRequest().getParameter("cashPointUuid");
-		if (StringUtils.isNotBlank(cashPointUuid)) {
-			billSearch.setCashPointUuid(cashPointUuid);
-		}
-		
-		String visitUuid = context.getRequest().getParameter("visitUuid");
-		if (StringUtils.isNotBlank(visitUuid)) {
-			billSearch.setVisitUuid(visitUuid);
-		}
-		
-		String locationUuid = context.getRequest().getParameter("locationUuid");
-		if (StringUtils.isNotBlank(locationUuid)) {
-			billSearch.setLocationUuid(locationUuid);
-		}
-		
-		billSearch.setStartDate(parseDateParameter(context, "startDate"));
-		billSearch.setEndDate(parseDateParameter(context, "endDate"));
-		if (billSearch.getStartDate() != null && billSearch.getEndDate() != null
-		        && billSearch.getStartDate().after(billSearch.getEndDate())) {
-			throw new InvalidSearchException("startDate must not be after endDate");
-		}
-		
-		String discountStatus = context.getRequest().getParameter("discountStatus");
-		if (StringUtils.isNotBlank(discountStatus)) {
-			billSearch.setDiscountStatuses(parseDiscountStatuses(discountStatus));
-		}
-		
-		String refundStatus = context.getRequest().getParameter("refundStatus");
-		if (StringUtils.isNotBlank(refundStatus)) {
-			Context.requirePrivilege(PrivilegeConstants.VIEW_REFUNDS);
-			List<RefundStatus> refundStatuses = parseRefundStatuses(refundStatus);
-			if (refundStatuses.isEmpty()) {
-				throw new InvalidSearchException("refundStatus parameter contained no valid values");
-			}
-			billSearch.setRefundStatuses(refundStatuses);
-		}
-		
-		String includeAll = context.getRequest().getParameter("includeAll");
-		if (StringUtils.isNotBlank(includeAll)) {
-			billSearch.setIncludeVoidedLineItems(Boolean.parseBoolean(includeAll));
-		}
-		
-		return billSearch;
-	}
-	
-	private Date parseDateParameter(RequestContext context, String name) {
-		String value = context.getRequest().getParameter(name);
-		if (StringUtils.isBlank(value)) {
-			return null;
-		}
-		try {
-			return (Date) ConversionUtil.convert(value, Date.class);
-		}
-		catch (ConversionException e) {
-			throw new InvalidSearchException("Invalid " + name + " '" + value + "'. Expected an ISO 8601 date");
-		}
-	}
-	
-	private List<DiscountStatus> parseDiscountStatuses(String param) {
-		return Arrays.stream(param.split(",")).map(String::trim).filter(StringUtils::isNotBlank).map(s -> {
-			try {
-				return DiscountStatus.valueOf(s.toUpperCase(Locale.ROOT));
-			}
-			catch (IllegalArgumentException e) {
-				throw new InvalidSearchException(
-				        "Invalid discountStatus '" + s + "'. Allowed values: " + Arrays.toString(DiscountStatus.values()));
-			}
-		}).collect(Collectors.toList());
-	}
-	
-	private List<RefundStatus> parseRefundStatuses(String param) {
-		return Arrays.stream(param.split(",")).map(String::trim).filter(StringUtils::isNotBlank).map(s -> {
-			try {
-				return RefundStatus.valueOf(s.toUpperCase(Locale.ROOT));
-			}
-			catch (IllegalArgumentException e) {
-				throw new InvalidSearchException(
-				        "Invalid refundStatus '" + s + "'. Allowed values: " + Arrays.toString(RefundStatus.values()));
-			}
-		}).collect(Collectors.toList());
 	}
 }
