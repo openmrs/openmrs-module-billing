@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.billing.validator;
 
+import java.util.Objects;
 import java.util.function.BiPredicate;
 
 import javax.annotation.Nonnull;
@@ -68,6 +69,20 @@ public class BillableServiceValidator implements Validator {
 		BillableServiceService service = Context.getService(BillableServiceService.class);
 		Integer selfId = billableService.getId();
 		
+		if (selfId != null) {
+			BillableServiceService.UniqueFields persisted = service.getUniqueFieldsById(selfId);
+			// Skip duplicate checks for unchanged fields on already-active rows so unrelated edits
+			// on legacy duplicates succeed. Retired rows becoming active are still checked in full.
+			if (persisted != null && !Boolean.TRUE.equals(persisted.getRetired())) {
+				checkName = checkName && hasNormalizedValueChanged(billableService.getName(), persisted.getName());
+				checkShortName = checkShortName
+				        && hasNormalizedValueChanged(billableService.getShortName(), persisted.getShortName());
+				if (!checkName && !checkShortName) {
+					return;
+				}
+			}
+		}
+		
 		if (checkName) {
 			rejectIfDuplicate(billableService.getName(), selfId, service::existsActiveBillableServiceByName, "name",
 			    "billing.error.billableService.nameDuplicate", "A billable service with this name already exists.", errors);
@@ -78,6 +93,11 @@ public class BillableServiceValidator implements Validator {
 			    "shortName", "billing.error.billableService.shortNameDuplicate",
 			    "A billable service with this short name already exists.", errors);
 		}
+	}
+	
+	private boolean hasNormalizedValueChanged(String incoming, String persisted) {
+		return !Objects.equals(BillableServiceService.normalizeUniqueValue(incoming),
+		    BillableServiceService.normalizeUniqueValue(persisted));
 	}
 	
 	private void validateMaxLength(String value, String fieldName, Errors errors) {

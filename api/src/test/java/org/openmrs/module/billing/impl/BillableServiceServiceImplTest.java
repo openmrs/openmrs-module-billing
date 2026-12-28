@@ -378,6 +378,7 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		    () -> billableServiceService.existsActiveBillableServiceByName("General Consultation", null));
 		assertThrows(APIAuthenticationException.class,
 		    () -> billableServiceService.existsActiveBillableServiceByShortName("Gen Consult", null));
+		assertThrows(APIAuthenticationException.class, () -> billableServiceService.getUniqueFieldsById(0));
 		
 		Context.addProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
 		try {
@@ -386,6 +387,7 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 			assertFalse(billableServiceService.getBillableServices(new BillableServiceSearch(), null).isEmpty());
 			assertTrue(billableServiceService.existsActiveBillableServiceByName("General Consultation", null));
 			assertTrue(billableServiceService.existsActiveBillableServiceByShortName("Gen Consult", null));
+			assertNotNull(billableServiceService.getUniqueFieldsById(0));
 		}
 		finally {
 			Context.removeProxyPrivilege(PrivilegeConstants.VIEW_BILLABLE_SERVICES);
@@ -561,6 +563,56 @@ public class BillableServiceServiceImplTest extends BaseModuleContextSensitiveTe
 		legacyDuplicate.setRetireReason("Cleaning up duplicate");
 		BillableService retired = billableServiceService.saveBillableService(legacyDuplicate);
 		assertTrue(retired.getRetired());
+	}
+	
+	@Test
+	public void saveBillableService_shouldAllowUpdatingUnrelatedFieldsOnLegacyDuplicateService() {
+		BillableServiceDAO dao = Context.getRegisteredComponent("billableServiceDAO", BillableServiceDAO.class);
+		BillableService legacyDuplicate = createSampleService("General Consultation", "Gen Consult");
+		legacyDuplicate.setUuid(UUID.randomUUID().toString());
+		dao.saveBillableService(legacyDuplicate);
+		Context.flushSession();
+		
+		legacyDuplicate.setServiceStatus(BillableServiceStatus.DISABLED);
+		BillableService updated = billableServiceService.saveBillableService(legacyDuplicate);
+		assertEquals(BillableServiceStatus.DISABLED, updated.getServiceStatus());
+		
+		updated.setShortName("Gen Consult Legacy");
+		BillableService renamedShort = billableServiceService.saveBillableService(updated);
+		assertEquals("Gen Consult Legacy", renamedShort.getShortName());
+	}
+	
+	@Test
+	public void saveBillableService_shouldRejectChangingLegacyDuplicateToAnotherConflictingValue() {
+		BillableServiceDAO dao = Context.getRegisteredComponent("billableServiceDAO", BillableServiceDAO.class);
+		BillableService legacyDuplicate = createSampleService("General Consultation", "Gen Consult");
+		legacyDuplicate.setUuid(UUID.randomUUID().toString());
+		dao.saveBillableService(legacyDuplicate);
+		Context.flushSession();
+		
+		legacyDuplicate.setShortName("Spec Consult");
+		ValidationException shortNameEx = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(legacyDuplicate));
+		assertTrue(shortNameEx.getErrors().hasFieldErrors("shortName"));
+		
+		legacyDuplicate.setShortName("Gen Consult");
+		legacyDuplicate.setName("Specialist Consultation");
+		ValidationException nameEx = assertThrows(ValidationException.class,
+		    () -> billableServiceService.saveBillableService(legacyDuplicate));
+		assertTrue(nameEx.getErrors().hasFieldErrors("name"));
+	}
+	
+	@Test
+	public void saveBillableService_shouldRejectReactivatingRetiredServiceWhenActiveDuplicateExists() {
+		BillableService retiredService = billableServiceService.getBillableService(3);
+		assertTrue(retiredService.getRetired());
+		
+		BillableService activeReplacement = createSampleService(retiredService.getName(), retiredService.getShortName());
+		billableServiceService.saveBillableService(activeReplacement);
+		Context.flushSession();
+		
+		retiredService.setRetired(false);
+		assertThrows(ValidationException.class, () -> billableServiceService.saveBillableService(retiredService));
 	}
 	
 	@Test

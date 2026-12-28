@@ -16,7 +16,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -26,8 +25,6 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-
-import javax.servlet.http.HttpServletRequest;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +43,6 @@ import org.openmrs.module.billing.web.rest.restmapper.BillableServiceMapper;
 import org.openmrs.module.webservices.rest.SimpleObject;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.validation.BeanPropertyBindingResult;
-import org.springframework.validation.Errors;
 
 /**
  * Unit tests for {@link CashierRestController} and validation error handling in
@@ -99,30 +95,6 @@ public class CashierRestControllerTest {
 	}
 	
 	@Test
-	public void createBillableService_shouldThrowAndHandleAs400WhenValidatorRejectsDuplicate() throws Exception {
-		doAnswer(invocation -> {
-			Errors errors = invocation.getArgument(1);
-			errors.rejectValue("name", "billing.error.billableService.nameDuplicate",
-			    "A billable service with this name already exists.");
-			return null;
-		}).when(administrationService).validate(any(BillableService.class), any(Errors.class));
-		
-		BillableServiceMapper mapper = new BillableServiceMapper();
-		mapper.setName("General Consultation");
-		mapper.setShortName("Gen Consult");
-		
-		org.openmrs.module.webservices.validation.ValidationException thrown = assertThrows(
-		    org.openmrs.module.webservices.validation.ValidationException.class, () -> controller.get(mapper));
-		verify(billableServiceService, never()).saveBillableService(any());
-		
-		MockHttpServletResponse response = new MockHttpServletResponse();
-		SimpleObject result = controller.validationExceptionHandler(thrown, mock(HttpServletRequest.class), response);
-		
-		assertEquals(400, response.getStatus());
-		assertFieldErrorCode(result, "name", "billing.error.billableService.nameDuplicate");
-	}
-	
-	@Test
 	public void createBillableService_shouldHandleApiValidationExceptionAs400WhenServiceThrows() {
 		BillableService service = new BillableService();
 		BeanPropertyBindingResult errors = new BeanPropertyBindingResult(service, "billableService");
@@ -136,6 +108,7 @@ public class CashierRestControllerTest {
 		mapper.setShortName("Gen Consult");
 		
 		ValidationException thrown = assertThrows(ValidationException.class, () -> controller.get(mapper));
+		verify(administrationService, never()).validate(any(), any());
 		
 		MockHttpServletResponse response = new MockHttpServletResponse();
 		SimpleObject result = controller.apiValidationExceptionHandler(thrown, response);
@@ -155,6 +128,7 @@ public class CashierRestControllerTest {
 		Object result = controller.get(mapper);
 		
 		assertEquals(Boolean.TRUE, result);
+		verify(administrationService, never()).validate(any(), any());
 		verify(billableServiceService).saveBillableService(any(BillableService.class));
 	}
 	

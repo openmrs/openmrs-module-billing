@@ -17,6 +17,7 @@ import org.openmrs.module.billing.api.search.BillableServiceSearch;
 import org.openmrs.module.billing.api.util.PrivilegeConstants;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Service interface for managing billable services in the billing system.
@@ -86,6 +87,57 @@ public interface BillableServiceService extends OpenmrsService {
 	 */
 	@Authorized({ PrivilegeConstants.VIEW_BILLABLE_SERVICES, PrivilegeConstants.MANAGE_BILLABLE_SERVICES })
 	boolean existsActiveBillableServiceByShortName(String shortName, Integer excludeId);
+	
+	/**
+	 * Reads the persisted uniqueness-relevant fields for a billable service without flushing pending
+	 * changes on the current Hibernate session.
+	 *
+	 * @param id the billable service ID
+	 * @return persisted unique fields, or null if no row exists with the given ID
+	 */
+	@Authorized({ PrivilegeConstants.VIEW_BILLABLE_SERVICES, PrivilegeConstants.MANAGE_BILLABLE_SERVICES })
+	UniqueFields getUniqueFieldsById(Integer id);
+	
+	/**
+	 * Normalizes a billable service name or short name for case-insensitive, whitespace-trimmed
+	 * comparison.
+	 *
+	 * @param value the raw field value
+	 * @return trimmed lower-case value, or null if {@code value} is null
+	 */
+	static String normalizeUniqueValue(String value) {
+		return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
+	}
+	
+	/**
+	 * Immutable snapshot of the persisted fields needed for uniqueness validation on updates.
+	 */
+	final class UniqueFields {
+		
+		private final String name;
+		
+		private final String shortName;
+		
+		private final Boolean retired;
+		
+		public UniqueFields(String name, String shortName, Boolean retired) {
+			this.name = name;
+			this.shortName = shortName;
+			this.retired = retired;
+		}
+		
+		public String getName() {
+			return name;
+		}
+		
+		public String getShortName() {
+			return shortName;
+		}
+		
+		public Boolean getRetired() {
+			return retired;
+		}
+	}
 	
 	/**
 	 * Saves a billable service to the database.

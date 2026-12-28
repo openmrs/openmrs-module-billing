@@ -9,6 +9,7 @@
  */
 package org.openmrs.module.billing.api.db;
 
+import org.openmrs.module.billing.api.BillableServiceService;
 import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.search.BillableServiceSearch;
@@ -85,6 +86,15 @@ public interface BillableServiceDAO {
 	 * @return true if a conflicting active billable service exists, false otherwise
 	 */
 	boolean existsActiveBillableServiceByShortName(@Nonnull String shortName, @Nullable Integer excludeId);
+	
+	/**
+	 * Reads the persisted uniqueness-relevant fields for a billable service without flushing pending
+	 * changes on the current Hibernate session.
+	 *
+	 * @param id the billable service ID (must not be null)
+	 * @return persisted unique fields, or null if no row exists with the given ID
+	 */
+	BillableServiceService.UniqueFields getUniqueFieldsById(@Nonnull Integer id);
 	
 	/**
 	 * Persists a billable service to the database.

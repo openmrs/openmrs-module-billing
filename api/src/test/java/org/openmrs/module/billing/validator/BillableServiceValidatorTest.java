@@ -13,6 +13,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.UUID;
+
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.openmrs.api.ConceptService;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.BillableServiceService;
+import org.openmrs.module.billing.api.db.BillableServiceDAO;
 import org.openmrs.module.billing.api.model.BillableService;
 import org.openmrs.module.billing.api.model.BillableServiceStatus;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
@@ -261,6 +264,46 @@ public class BillableServiceValidatorTest extends BaseModuleContextSensitiveTest
 		
 		assertTrue(paddedErrors.hasFieldErrors("name"));
 		assertTrue(paddedErrors.hasFieldErrors("shortName"));
+	}
+	
+	@Test
+	public void validate_shouldAllowUnchangedFieldsOnLegacyActiveDuplicateAndRejectNewCollisions() {
+		BillableServiceDAO dao = Context.getRegisteredComponent("billableServiceDAO", BillableServiceDAO.class);
+		BillableService legacyDuplicate = buildService("General Consultation", "Gen Consult", 1000);
+		legacyDuplicate.setUuid(UUID.randomUUID().toString());
+		dao.saveBillableService(legacyDuplicate);
+		Context.flushSession();
+		
+		// Unrelated edit and case/whitespace-equivalent values remain allowed
+		legacyDuplicate.setServiceStatus(BillableServiceStatus.DISABLED);
+		legacyDuplicate.setName("  general consultation  ");
+		legacyDuplicate.setShortName("\tgen consult\t");
+		Errors unchangedErrors = new BeanPropertyBindingResult(legacyDuplicate, "billableService");
+		validator.validate(legacyDuplicate, unchangedErrors);
+		assertFalse(unchangedErrors.hasErrors());
+		
+		// Changing either field to collide with another active service is still rejected
+		legacyDuplicate.setName("Specialist Consultation");
+		legacyDuplicate.setShortName("Spec Consult");
+		Errors collidingErrors = new BeanPropertyBindingResult(legacyDuplicate, "billableService");
+		validator.validate(legacyDuplicate, collidingErrors);
+		assertTrue(collidingErrors.hasFieldErrors("name"));
+		assertTrue(collidingErrors.hasFieldErrors("shortName"));
+	}
+	
+	@Test
+	public void validate_shouldCheckUniquenessWhenPersistedRetiredServiceIsUnretired() {
+		BillableService retired = billableServiceService.getBillableService(3);
+		BillableService activeReplacement = buildService(retired.getName(), retired.getShortName(), 1000);
+		billableServiceService.saveBillableService(activeReplacement);
+		Context.flushSession();
+		
+		retired.setRetired(false);
+		Errors errors = new BeanPropertyBindingResult(retired, "billableService");
+		validator.validate(retired, errors);
+		
+		assertTrue(errors.hasFieldErrors("name"));
+		assertTrue(errors.hasFieldErrors("shortName"));
 	}
 	
 	private BillableService buildService(String name, String shortName, int serviceTypeConceptId) {

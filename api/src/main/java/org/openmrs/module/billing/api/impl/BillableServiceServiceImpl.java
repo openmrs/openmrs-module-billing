@@ -93,6 +93,18 @@ public class BillableServiceServiceImpl extends BaseOpenmrsService implements Bi
 	 * {@inheritDoc}
 	 */
 	@Override
+	@Transactional(readOnly = true)
+	public UniqueFields getUniqueFieldsById(Integer id) {
+		if (id == null) {
+			return null;
+		}
+		return billableServiceDAO.getUniqueFieldsById(id);
+	}
+	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
 	@Transactional
 	public BillableService saveBillableService(BillableService billableService) {
 		if (billableService == null) {

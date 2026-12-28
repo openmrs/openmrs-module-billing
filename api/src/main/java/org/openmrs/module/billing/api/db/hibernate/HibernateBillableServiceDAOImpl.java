@@ -11,8 +11,11 @@ package org.openmrs.module.billing.api.db.hibernate;
 
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.lang.StringUtils;
+import org.hibernate.FlushMode;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.query.Query;
+import org.openmrs.module.billing.api.BillableServiceService;
 import org.openmrs.module.billing.api.base.PagingInfo;
 import org.openmrs.module.billing.api.db.BillableServiceDAO;
 import org.openmrs.module.billing.api.model.BillableService;
@@ -27,7 +30,6 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 import static org.openmrs.module.billing.api.db.hibernate.PagingUtil.applyPaging;
 
@@ -105,11 +107,6 @@ public class HibernateBillableServiceDAOImpl implements BillableServiceDAO {
 			predicates.add(cb.like(cb.lower(root.get("name")), "%" + billableServiceSearch.getName().toLowerCase() + "%"));
 		}
 		
-		if (StringUtils.isNotEmpty(billableServiceSearch.getShortName())) {
-			predicates.add(
-			    cb.like(cb.lower(root.get("shortName")), "%" + billableServiceSearch.getShortName().toLowerCase() + "%"));
-		}
-		
 		if (!billableServiceSearch.getIncludeRetired()) {
 			predicates.add(cb.equal(root.get("retired"), false));
 		}
@@ -133,11 +130,29 @@ public class HibernateBillableServiceDAOImpl implements BillableServiceDAO {
 		return existsActiveByNormalizedField("shortName", shortName, excludeId);
 	}
 	
+	/**
+	 * {@inheritDoc}
+	 */
+	@Override
+	public BillableServiceService.UniqueFields getUniqueFieldsById(@Nonnull Integer id) {
+		Session session = sessionFactory.getCurrentSession();
+		Query<Object[]> query = session.createQuery(
+		    "select b.name, b.shortName, b.retired from BillableService b where b.id = :id", Object[].class);
+		query.setParameter("id", id);
+		// Avoid flushing pending changes on a managed entity before reading its stored values.
+		query.setHibernateFlushMode(FlushMode.MANUAL);
+		Object[] row = query.uniqueResult();
+		if (row == null) {
+			return null;
+		}
+		return new BillableServiceService.UniqueFields((String) row[0], (String) row[1], (Boolean) row[2]);
+	}
+	
 	private boolean existsActiveByNormalizedField(String fieldName, String value, Integer excludeId) {
 		if (StringUtils.isBlank(value)) {
 			return false;
 		}
-		String normalizedTarget = normalizeForComparison(value);
+		String normalizedTarget = BillableServiceService.normalizeUniqueValue(value);
 		Session session = sessionFactory.getCurrentSession();
 		CriteriaBuilder cb = session.getCriteriaBuilder();
 		CriteriaQuery<String> cq = cb.createQuery(String.class);
@@ -156,15 +171,11 @@ public class HibernateBillableServiceDAOImpl implements BillableServiceDAO {
 		cq.select(root.<String> get(fieldName)).where(predicates.toArray(new Predicate[0]));
 		List<String> existingValues = session.createQuery(cq).getResultList();
 		for (String existing : existingValues) {
-			if (normalizedTarget.equals(normalizeForComparison(existing))) {
+			if (normalizedTarget.equals(BillableServiceService.normalizeUniqueValue(existing))) {
 				return true;
 			}
 		}
 		return false;
-	}
-	
-	private String normalizeForComparison(String value) {
-		return value == null ? null : value.trim().toLowerCase(Locale.ROOT);
 	}
 	
 	/**

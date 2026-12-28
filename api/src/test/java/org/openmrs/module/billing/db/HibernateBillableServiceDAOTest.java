@@ -233,30 +233,6 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 	}
 	
 	@Test
-	public void getBillableServices_shouldFilterByShortNamePartialMatch() {
-		BillableServiceSearch search = new BillableServiceSearch();
-		search.setShortName("consult");
-		
-		List<BillableService> services = billableServiceDAO.getBillableServices(search, null);
-		assertNotNull(services);
-		assertEquals(2, services.size());
-		
-		for (BillableService service : services) {
-			assertTrue(service.getShortName().toLowerCase().contains("consult"));
-		}
-	}
-	
-	@Test
-	public void getBillableServices_shouldExcludeRetiredWhenFilteringByShortName() {
-		BillableServiceSearch search = new BillableServiceSearch();
-		search.setShortName("retired");
-		
-		List<BillableService> services = billableServiceDAO.getBillableServices(search, null);
-		assertNotNull(services);
-		assertTrue(services.isEmpty());
-	}
-	
-	@Test
 	public void getBillableServices_shouldReturnEmptyListWhenSearchReturnsNoResults() {
 		BillableServiceSearch search = new BillableServiceSearch();
 		search.setName("NonexistentService");
@@ -388,5 +364,29 @@ public class HibernateBillableServiceDAOTest extends BaseModuleContextSensitiveT
 		
 		assertFalse(billableServiceDAO.existsActiveBillableServiceByName("Consultation", paddedService.getId()));
 		assertFalse(billableServiceDAO.existsActiveBillableServiceByShortName("OPDC", paddedService.getId()));
+	}
+	
+	@Test
+	public void getUniqueFieldsById_shouldReadPersistedStateWithoutFlushingManagedChanges() {
+		BillableService managed = billableServiceDAO.getBillableService(0);
+		assertNotNull(managed);
+		managed.setName("Modified In Memory");
+		managed.setShortName("MOD");
+		managed.setRetired(true);
+		
+		org.openmrs.module.billing.api.BillableServiceService.UniqueFields persisted = billableServiceDAO
+		        .getUniqueFieldsById(0);
+		assertNotNull(persisted);
+		assertEquals("General Consultation", persisted.getName());
+		assertEquals("Gen Consult", persisted.getShortName());
+		assertFalse(persisted.getRetired());
+		
+		org.openmrs.module.billing.api.BillableServiceService.UniqueFields retired = billableServiceDAO
+		        .getUniqueFieldsById(3);
+		assertNotNull(retired);
+		assertEquals("Retired Service", retired.getName());
+		assertTrue(retired.getRetired());
+		
+		assertNull(billableServiceDAO.getUniqueFieldsById(999));
 	}
 }
