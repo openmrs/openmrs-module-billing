@@ -99,14 +99,16 @@ public class BillableServiceMapper {
 		service.setServiceType(Context.getConceptService().getConceptByUuid(mapper.getServiceType()));
 		service.setServiceCategory(Context.getConceptService().getConceptByUuid(mapper.getServiceCategory()));
 		service.setServiceStatus(mapper.getServiceStatus());
-		for (CashierItemPriceMapper itemPrice : mapper.getServicePrices()) {
-			CashierItemPrice price = new CashierItemPrice();
-			price.setName(itemPrice.getName());
-			price.setPrice(itemPrice.getPrice());
-			price.setPaymentMode(
-			    Context.getService(PaymentModeService.class).getPaymentModeByUuid(itemPrice.getPaymentMode()));
-			price.setBillableService(service);
-			servicePrices.add(price);
+		if (mapper.getServicePrices() != null) {
+			for (CashierItemPriceMapper itemPrice : mapper.getServicePrices()) {
+				CashierItemPrice price = new CashierItemPrice();
+				price.setName(itemPrice.getName());
+				price.setPrice(itemPrice.getPrice());
+				price.setPaymentMode(
+				    Context.getService(PaymentModeService.class).getPaymentModeByUuid(itemPrice.getPaymentMode()));
+				price.setBillableService(service);
+				servicePrices.add(price);
+			}
 		}
 		service.setServicePrices(servicePrices);
 		

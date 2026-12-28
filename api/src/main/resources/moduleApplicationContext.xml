@@ -320,6 +320,7 @@
 	<bean id="billValidator" class="org.openmrs.module.billing.validator.BillValidator"/>
 	<bean id="billDiscountValidator" class="org.openmrs.module.billing.validator.BillDiscountValidator"/>
 	<bean id="billRefundValidator" class="org.openmrs.module.billing.validator.BillRefundValidator"/>
+	<bean id="billableServiceValidator" class="org.openmrs.module.billing.validator.BillableServiceValidator"/>
 
 	<!-- Order Billing: Event Listener and Strategies -->
 	<bean id="orderBillingEventListener"
