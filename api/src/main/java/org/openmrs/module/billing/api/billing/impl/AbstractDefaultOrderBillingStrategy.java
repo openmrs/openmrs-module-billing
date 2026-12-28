@@ -24,10 +24,12 @@ import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.PatientProgram;
 import org.openmrs.Provider;
+import org.openmrs.Visit;
 import org.openmrs.api.ProgramWorkflowService;
 import org.openmrs.module.billing.api.BillExemptionService;
 import org.openmrs.module.billing.api.BillLineItemService;
 import org.openmrs.module.billing.api.BillService;
+import org.openmrs.module.billing.api.ChargeResolutionService;
 import org.openmrs.module.billing.api.CashPointService;
 import org.openmrs.module.billing.api.billing.BillingResult;
 import org.openmrs.module.billing.api.evaluator.ExemptionRuleEngine;
@@ -56,6 +58,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public abstract class AbstractDefaultOrderBillingStrategy extends AbstractOrderBillingStrategy {
 	
 	protected BillService billService;
+	
+	protected ChargeResolutionService chargeResolutionService;
 	
 	protected BillLineItemService billLineItemService;
 	
@@ -135,7 +139,28 @@ public abstract class AbstractDefaultOrderBillingStrategy extends AbstractOrderB
 			return BillingResult.skipped("No billable item found for order");
 		}
 		
-		return createBill(order.getPatient(), lineItemOpt.get(), order);
+		Patient patient = order.getPatient();
+		Visit chargeVisit = order.getEncounter() != null ? order.getEncounter().getVisit() : null;
+		
+		// Consolidated episode billing (billing.episodeBillingMode=visit): append to the visit's
+		// open PENDING bill via the shared charge resolution service. The legacy path below is
+		// untouched so existing behavior (and its tests) remain exactly as they were.
+		if (chargeResolutionService != null && chargeResolutionService.isEpisodeConsolidationEligible(chargeVisit)) {
+			Provider cashier = resolveCashier(order);
+			if (cashier == null) {
+				log.error("Cannot resolve cashier for order: {}", order.getUuid());
+				return BillingResult.skipped("Cannot resolve cashier");
+			}
+			CashPoint cashPoint = resolveCashPoint();
+			if (cashPoint == null) {
+				log.error("Cannot resolve cash point for order: {}", order.getUuid());
+				return BillingResult.skipped("Cannot resolve cash point");
+			}
+			return chargeResolutionService.appendChargeToEpisodeBill(patient, chargeVisit, lineItemOpt.get(), cashier,
+			    cashPoint);
+		}
+		
+		return createBill(patient, lineItemOpt.get(), order);
 	}
 	
 	protected BillingResult createBill(Patient patient, BillLineItem lineItem, Order order) {

@@ -12,11 +12,19 @@ package org.openmrs.module.billing.api.billing;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,13 +32,18 @@ import org.openmrs.Concept;
 import org.openmrs.Drug;
 import org.openmrs.DrugOrder;
 import org.openmrs.Encounter;
+import org.openmrs.GlobalProperty;
 import org.openmrs.Order;
 import org.openmrs.Patient;
 import org.openmrs.TestOrder;
+import org.openmrs.Visit;
 import org.openmrs.api.ConceptService;
 import org.openmrs.api.EncounterService;
 import org.openmrs.api.OrderService;
+import org.openmrs.api.VisitService;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.UserContext;
+import org.openmrs.module.billing.ModuleSettings;
 import org.openmrs.module.billing.TestConstants;
 import org.openmrs.module.billing.api.BillLineItemService;
 import org.openmrs.module.billing.api.BillService;
@@ -38,6 +51,7 @@ import org.openmrs.module.billing.api.model.Bill;
 import org.openmrs.module.billing.api.model.BillLineItem;
 import org.openmrs.module.billing.api.model.BillLineItemStatus;
 import org.openmrs.module.billing.api.model.BillStatus;
+import org.openmrs.module.billing.api.model.CashPoint;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 
 public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTest {
@@ -363,6 +377,194 @@ public class OrderBillingEventListenerTest extends BaseModuleContextSensitiveTes
 		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
 		assertNotNull(bills);
 		assertEquals(1, bills.size(), "Only one bill should exist — second call should be idempotent");
+	}
+	
+	// O3-6457 Stage 1: consolidated episode billing
+	
+	@Test
+	public void shouldConsolidateMultipleOrdersIntoOneBillForSameVisit() {
+		enableEpisodeBilling();
+		
+		Concept testConcept = conceptService.getConcept(5497);
+		Encounter encounter = encounterService.getEncounter(3); // linked to active visit 8
+		Patient patient = encounter.getPatient();
+		
+		Order firstOrder = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(firstOrder);
+		Context.flushSession();
+		
+		Order secondOrder = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(secondOrder);
+		Context.flushSession();
+		
+		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
+		assertEquals(1, bills.size(), "Both orders of one active visit should land on a single bill");
+		
+		Bill bill = bills.get(0);
+		assertEquals(BillStatus.PENDING, bill.getStatus());
+		List<BillLineItem> activeItems = bill.getLineItems().stream().filter(item -> !item.getVoided())
+		        .collect(Collectors.toList());
+		assertEquals(2, activeItems.size(), "One billing item per order on the consolidated bill");
+		assertEquals(firstOrder.getId(), activeItems.get(0).getOrder().getId());
+		assertEquals(secondOrder.getId(), activeItems.get(1).getOrder().getId());
+	}
+	
+	@Test
+	public void shouldCreateSeparateBillsWhenEpisodeBillingModeIsOrder() {
+		Context.getAdministrationService().saveGlobalProperty(
+		    new GlobalProperty(ModuleSettings.EPISODE_BILLING_MODE, ModuleSettings.EPISODE_BILLING_MODE_ORDER));
+		
+		Concept testConcept = conceptService.getConcept(5497);
+		Encounter encounter = encounterService.getEncounter(3);
+		Patient patient = encounter.getPatient();
+		
+		Order firstOrder = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(firstOrder);
+		Context.flushSession();
+		
+		Order secondOrder = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(secondOrder);
+		Context.flushSession();
+		
+		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
+		assertEquals(2, bills.size(), "Legacy 'order' mode creates one bill per order");
+		for (Bill bill : bills) {
+			assertEquals(1, bill.getLineItems().size(), "Each legacy bill holds exactly one line item");
+		}
+	}
+	
+	@Test
+	public void shouldCreateNewBillForOrderOnClosedVisit() {
+		enableEpisodeBilling();
+		
+		VisitService visitService = Context.getVisitService();
+		Encounter encounter = encounterService.getEncounter(3); // visit 8
+		Patient patient = encounter.getPatient();
+		
+		// Close the visit: the episode is over, so the order must open a fresh bill
+		Visit visit = visitService.getVisit(8);
+		visit.setStopDatetime(new Date());
+		visitService.saveVisit(visit);
+		
+		Concept testConcept = conceptService.getConcept(5497);
+		Order order = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(order);
+		Context.flushSession();
+		
+		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
+		assertEquals(1, bills.size(), "A retrospective order creates its own new bill");
+		Bill bill = bills.get(0);
+		assertEquals(BillStatus.PENDING, bill.getStatus());
+		assertNotNull(bill.getVisit(), "Retrospective bill stays linked to its (closed) visit for the paper trail");
+		assertEquals(Integer.valueOf(8), bill.getVisit().getVisitId());
+		assertEquals(1, bill.getLineItems().size());
+	}
+	
+	@Test
+	public void shouldCreateBillWhenEncounterHasNoVisit() {
+		enableEpisodeBilling();
+		
+		Encounter encounter = encounterService.getEncounter(4); // patient 7, no visit
+		Patient patient = encounter.getPatient();
+		
+		Concept testConcept = conceptService.getConcept(5497);
+		Order order = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(order);
+		Context.flushSession();
+		
+		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
+		assertEquals(1, bills.size(), "Orders without a visit still produce a bill");
+		assertNull(bills.get(0).getVisit(), "The bill has no visit linkage, as before");
+	}
+	
+	@Test
+	public void shouldAppendToCashierCreatedPendingBillForSameVisit() {
+		enableEpisodeBilling();
+		
+		VisitService visitService = Context.getVisitService();
+		Encounter encounter = encounterService.getEncounter(3);
+		Patient patient = encounter.getPatient();
+		Visit visit = visitService.getVisit(8);
+		
+		// A cashier-created open PENDING bill for the same visit
+		Bill cashierBill = new Bill();
+		cashierBill.setPatient(patient);
+		cashierBill.setStatus(BillStatus.PENDING);
+		cashierBill.setCashier(Context.getProviderService().getProvider(1));
+		cashierBill.setCashPoint(getFirstCashPoint());
+		cashierBill.setVisit(visit);
+		billService.saveBill(cashierBill);
+		Context.flushSession();
+		
+		Concept testConcept = conceptService.getConcept(5497);
+		Order order = saveNewTestOrder(patient, testConcept, encounter);
+		listener.processOrder(order);
+		Context.flushSession();
+		
+		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
+		assertEquals(1, bills.size(), "Order charges append to the visit's open cashier bill, not a new one");
+		Bill bill = bills.get(0);
+		assertEquals(cashierBill.getId(), bill.getId());
+		assertEquals(1, bill.getLineItems().size(), "The order's billing item was appended");
+		assertEquals(order.getId(), bill.getLineItems().get(0).getOrder().getId());
+	}
+	
+	@Test
+	public void shouldNotCreateDuplicateOpenBillsWhenChargesArriveRapidly() {
+		enableEpisodeBilling();
+		
+		Concept testConcept = conceptService.getConcept(5497);
+		Encounter encounter = encounterService.getEncounter(3); // linked to active visit 8
+		Patient patient = encounter.getPatient();
+		
+		// Simulate rapid successive charge submissions (the double-submit/retry scenario):
+		// every charge after the first must be an append, never a second open bill.
+		for (int i = 0; i < 3; i++) {
+			Order order = saveNewTestOrder(patient, testConcept, encounter);
+			org.openmrs.module.billing.api.billing.BillingResult result = listener.processOrderWithResult(order);
+			Context.flushSession();
+			if (i == 0) {
+				assertEquals(org.openmrs.module.billing.api.billing.BillingResult.Action.CREATED, result.getAction(),
+				    "The first charge opens the episode bill");
+			} else {
+				assertEquals(org.openmrs.module.billing.api.billing.BillingResult.Action.UPDATED, result.getAction(),
+				    "Subsequent charges append to the open bill");
+			}
+		}
+		
+		List<Bill> bills = billService.getBillsByPatientUuid(patient.getUuid(), null);
+		assertEquals(1, bills.size(), "Rapid charges of one visit must not create duplicate open bills");
+		Bill bill = bills.get(0);
+		assertEquals(BillStatus.PENDING, bill.getStatus());
+		List<BillLineItem> activeItems = bill.getLineItems().stream().filter(item -> !item.getVoided())
+		        .collect(Collectors.toList());
+		assertEquals(3, activeItems.size(), "All three charges ended up on the single open bill");
+	}
+	
+	/**
+	 * O3-6457: consolidated episode billing is opt-in. Tests exercising the "visit" mode set the global
+	 * property explicitly; the deployed default remains the legacy "order" behavior.
+	 */
+	@org.junit.jupiter.api.AfterEach
+	public void resetEpisodeBillingMode() {
+		org.openmrs.api.AdministrationService adminService = Context.getAdministrationService();
+		GlobalProperty gp = adminService.getGlobalPropertyObject(ModuleSettings.EPISODE_BILLING_MODE);
+		if (gp != null) {
+			adminService.purgeGlobalProperty(gp);
+		}
+	}
+	
+	private void enableEpisodeBilling() {
+		Context.getAdministrationService().saveGlobalProperty(
+		    new GlobalProperty(ModuleSettings.EPISODE_BILLING_MODE, ModuleSettings.EPISODE_BILLING_MODE_VISIT));
+	}
+	
+	private CashPoint getFirstCashPoint() {
+		List<CashPoint> cashPoints = Context
+		        .getRegisteredComponent("cashPointService", org.openmrs.module.billing.api.CashPointService.class)
+		        .getAllCashPoints(false);
+		assertFalse(cashPoints.isEmpty(), "Test data must contain at least one cash point");
+		return cashPoints.get(0);
 	}
 	
 	private Order saveNewTestOrder(Patient patient, Concept concept, Encounter encounter) {
